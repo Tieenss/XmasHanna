@@ -16,8 +16,8 @@
       <div class="top-controls">
         <div id="hud-badge" class="hud-badge hidden">Ảnh 0/8</div>
         <div class="top-right-btns">
-          <button id="btn-sound" class="icon-btn" title="Bật/tắt âm thanh" aria-label="Bật tắt âm thanh">🔊</button>
-          <button id="btn-customize" class="icon-btn" title="Tùy chỉnh ảnh & lời chúc" aria-label="Tùy chỉnh">✏️</button>
+          <button id="btn-sound" class="icon-btn" title="Bật/tắt âm thanh" aria-label="Bật tắt âm thanh"></button>
+          <button id="btn-customize" class="icon-btn" title="Tùy chỉnh ảnh & lời chúc" aria-label="Tùy chỉnh"></button>
         </div>
       </div>
 
@@ -151,12 +151,14 @@
                 <span class="stamp-hint">Chạm vào ảnh</span>
               </button>
             </div>
-            <div id="letter-body" class="letter-body"></div>
-            <div id="letter-signature" class="letter-signature"></div>
+            <div class="letter-scroll-area">
+              <div id="letter-body" class="letter-body"></div>
+              <div id="letter-signature" class="letter-signature"></div>
+            </div>
           </div>
           <div class="letter-actions">
-            <button id="btn-replay" class="btn-primary btn-sm">Chơi lại từ đầu 🎄</button>
-            <button id="btn-edit-end" class="btn-secondary btn-sm">Tạo / Sửa quà ✏️</button>
+            <button id="btn-replay" class="btn-primary btn-sm btn-with-icon"></button>
+            <button id="btn-edit-end" class="btn-secondary btn-sm btn-with-icon"></button>
           </div>
         </div>
       </section>
@@ -168,7 +170,7 @@
     <div class="lightbox-polaroid">
       <button id="btn-close-lightbox" class="lightbox-close" type="button" aria-label="Đóng">✕</button>
       <img id="lightbox-img" class="lightbox-img" alt="Ảnh kỷ niệm" />
-      <div class="lightbox-cap">Gửi riêng cho em 💌</div>
+      <div id="lightbox-cap" class="lightbox-cap">Gửi riêng cho em</div>
     </div>
   </div>
 
@@ -182,7 +184,7 @@
       <div class="modal-tabs">
         <button class="tab-btn active" data-tab="tab-photos">8 Tấm ảnh</button>
         <button class="tab-btn" data-tab="tab-letter">Lá thư</button>
-        <button class="tab-btn" data-tab="tab-intro">Mở đầu & Lưu</button>
+        <button class="tab-btn" data-tab="tab-intro">Link & Lưu</button>
       </div>
       <div class="modal-body">
         <!-- Tab 1: Photos -->
@@ -228,6 +230,10 @@
             Lời dẫn mở đầu
             <textarea id="edit-intro-sub" class="textarea-input" rows="3"></textarea>
           </label>
+          <div class="history-box">
+            <div class="history-title">Các link hộp quà đã tạo trên máy này:</div>
+            <div id="gift-history-list" class="gift-history-list"></div>
+          </div>
           <div class="backup-box">
             <p class="hint-text">Xuất file cấu hình để sao lưu hoặc gửi cho bạn bè mở lại đúng bộ ảnh & thư này:</p>
             <div class="backup-btns">

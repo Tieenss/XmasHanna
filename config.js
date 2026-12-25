@@ -1,6 +1,7 @@
 // Default configuration & localStorage persistence for photos, captions, and love letter
 window.XmasConfig = (function () {
   const STORAGE_KEY = 'xmas_photo_quest_v1';
+  const HISTORY_KEY = 'xmas_gift_history_v1';
 
   function getDefaultConfig() {
     return {
@@ -91,10 +92,32 @@ window.XmasConfig = (function () {
     return getDefaultConfig();
   }
 
+  function getHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function addHistory(entry) {
+    try {
+      const list = getHistory().filter((item) => item.id !== entry.id);
+      list.unshift(entry);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 12)));
+    } catch {
+      // ignore quota errors
+    }
+  }
+
   return {
     getDefaultConfig,
     load,
     save,
-    reset
+    reset,
+    getHistory,
+    addHistory
   };
 })();

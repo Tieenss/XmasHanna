@@ -223,6 +223,13 @@ html, body {
   font-size: 14px;
 }
 
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
 /* ================= STAGE 0: INTRO ================= */
 .intro-header {
   position: relative;
@@ -424,12 +431,27 @@ html, body {
   pointer-events: none;
 }
 
-/* Floating heart particle */
+/* Floating hand-drawn heart / sparkle / dust particle */
 .float-heart {
   position: absolute;
-  font-size: 18px;
   pointer-events: none;
-  animation: heartUp 1.1s ease-out forwards;
+  display: inline-flex;
+  animation: heartUp 1.15s ease-out forwards;
+}
+
+.soot-puff {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(74, 60, 57, 0.55);
+  pointer-events: none;
+  animation: sootDrift 0.65s ease-out forwards;
+}
+
+@keyframes sootDrift {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0.75; }
+  100% { transform: translate(-50%, -26px) scale(1.7); opacity: 0; }
 }
 
 @keyframes heartUp {
@@ -456,11 +478,11 @@ html, body {
 /* ================= STAGE 4: CHIMNEY ================= */
 .scene-chimney {
   background-color: var(--brick);
+  /* True staggered running-bond hand-drawn brick SVG tile */
   background-image:
-    linear-gradient(180deg, rgba(60, 32, 26, 0.25) 0%, transparent 12%, transparent 88%, rgba(60, 32, 26, 0.3) 100%),
-    repeating-linear-gradient(0deg, transparent 0, transparent 28px, var(--mortar) 28px, var(--mortar) 31px),
-    repeating-linear-gradient(90deg, transparent 0, transparent 58px, var(--mortar) 58px, var(--mortar) 61px);
-  background-size: 100% 100%, 100% 31px, 61px 62px;
+    linear-gradient(180deg, rgba(60, 32, 26, 0.22) 0%, transparent 12%, transparent 88%, rgba(60, 32, 26, 0.28) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='64' viewBox='0 0 120 64'%3E%3Crect width='120' height='64' fill='%23e5c3b7'/%3E%3Crect x='2' y='2' width='56' height='28' rx='3' fill='%23c87f72' stroke='%239b574b' stroke-width='1.5'/%3E%3Crect x='62' y='2' width='56' height='28' rx='3' fill='%23be7568' stroke='%239b574b' stroke-width='1.5'/%3E%3Crect x='-28' y='34' width='56' height='28' rx='3' fill='%23c47b6e' stroke='%239b574b' stroke-width='1.5'/%3E%3Crect x='32' y='34' width='56' height='28' rx='3' fill='%23cf877a' stroke='%239b574b' stroke-width='1.5'/%3E%3Crect x='92' y='34' width='56' height='28' rx='3' fill='%23c47b6e' stroke='%239b574b' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 120px 64px;
 }
 
 .chimney-scroll {
@@ -685,19 +707,16 @@ html, body {
   display: flex;
   justify-content: space-around;
   align-items: flex-start;
-  padding-top: 12px;
+  padding-top: 18px;
 }
 
-.clothesline::before {
-  content: '';
+.clothesline-rope {
   position: absolute;
-  top: 16px;
-  left: -20px;
-  right: -20px;
-  height: 3px;
-  background: var(--ink);
-  border-radius: 50%;
-  transform: rotate(-1.5deg);
+  top: 4px;
+  left: -18px;
+  width: calc(100% + 36px);
+  height: 28px;
+  pointer-events: none;
 }
 
 .mini-polaroid {
@@ -926,11 +945,21 @@ html, body {
   background-position: 0 20px;
   border: 3px solid var(--ink);
   border-radius: 16px;
-  padding: 18px 18px 20px;
+  padding: 18px 18px 14px;
   box-shadow: 5px 7px 0 rgba(59, 46, 42, 0.4);
   z-index: 3;
+  display: flex;
+  flex-direction: column;
   max-height: 64dvh;
+  overflow: hidden;
+}
+
+.letter-scroll-area {
   overflow-y: auto;
+  padding-bottom: 18px;
+  mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+  scrollbar-width: thin;
 }
 
 .letter-header-row {
@@ -1308,6 +1337,72 @@ html, body {
   background: #fff;
   color: var(--ink);
   user-select: text;
+}
+
+.history-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px dashed #d6c8b6;
+}
+
+.history-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.gift-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+.history-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.history-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-id {
+  font-size: 11px;
+  color: #7c6760;
+}
+
+.history-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mini-pill-btn {
+  background: #f8e7b5;
+  border: 1.8px solid var(--ink);
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-family: var(--font-main);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .backup-box {

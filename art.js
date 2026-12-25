@@ -607,6 +607,57 @@ window.XmasArt = (function () {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
+  // Hand-drawn UI icons (no OS emojis!)
+  function iconSoundOn() {
+    return `<svg viewBox="0 0 28 28" width="20" height="20" fill="none">
+      <path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#f8d882" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M19.5 10.5 Q22.5 14 19.5 17.5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M22.2 8 Q26.2 14 22.2 20" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function iconSoundOff() {
+    return `<svg viewBox="0 0 28 28" width="20" height="20" fill="none">
+      <path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#dcd4c8" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M19.5 10.5 L25 17.5 M25 10.5 L19.5 17.5" stroke="#c94f4f" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function iconPencil() {
+    return `<svg viewBox="0 0 28 28" width="19" height="19" fill="none">
+      <path d="M18.5 5.5 L22.5 9.5 L10.5 21.5 L5.5 22.5 L6.5 17.5 Z" fill="#f8d882" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M15.8 8.2 L19.8 12.2" stroke="${INK}" stroke-width="2"/>
+      <path d="M6.5 17.5 L10.5 21.5" stroke="${INK}" stroke-width="2"/>
+    </svg>`;
+  }
+
+  function iconHeartSvg(color = '#e56b6f', size = 18) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none">
+      <path d="M12 20 C12 20 4 14.6 4 8.8 C4 6 6.2 4 8.7 4 C10.4 4 11.5 4.9 12 6 C12.5 4.9 13.6 4 15.3 4 C17.8 4 20 6 20 8.8 C20 14.6 12 20 12 20 Z"
+            fill="${color}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function iconSparkleSvg(color = '#fce494', size = 18) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none">
+      <path d="M12 2 L14.3 9.7 L22 12 L14.3 14.3 L12 22 L9.7 14.3 L2 12 L9.7 9.7 Z"
+            fill="${color}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function iconReplaySvg() {
+    return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none">
+      <path d="M4.5 12 A7.5 7.5 0 1 1 7 17.6" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
+      <polyline points="4.5 7.5 4.5 12.5 9.5 12.5" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function clotheslineSvg() {
+    return `<svg class="clothesline-rope" viewBox="0 0 380 28" preserveAspectRatio="none" fill="none">
+      <path d="M0 4 Q190 26 380 6" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    </svg>`;
+  }
+
   return {
     sleighSvg,
     houseSvg,
@@ -618,6 +669,13 @@ window.XmasArt = (function () {
     treeSvg,
     giftBoxSvg,
     letterBuddiesSvg,
-    samplePhotoDataUrl
+    samplePhotoDataUrl,
+    iconSoundOn,
+    iconSoundOff,
+    iconPencil,
+    iconHeartSvg,
+    iconSparkleSvg,
+    iconReplaySvg,
+    clotheslineSvg
   };
 })();

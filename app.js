@@ -209,6 +209,7 @@
       speed: 0.45 + Math.random() * 0.45
     }));
     const particles = [];
+    const trail = [];
 
     // Pointer drag controls
     const onDown = (e) => {
@@ -449,6 +450,30 @@
         if (c.x < -60) clouds.splice(i, 1);
       }
 
+      // Draw sleigh sparkling snow-dust trail
+      if (frame % 3 === 0) {
+        trail.push({
+          x: player.x + 12,
+          y: player.y + player.h * 0.72 + (Math.random() - 0.5) * 14,
+          life: 24,
+          r: 1.8 + Math.random() * 2.2,
+          gold: Math.random() < 0.4
+        });
+      }
+      for (let i = trail.length - 1; i >= 0; i--) {
+        const t = trail[i];
+        t.x -= 2.3;
+        t.life--;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, t.life / 24) * 0.85;
+        ctx.fillStyle = t.gold ? '#fce494' : '#fffdf7';
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        if (t.life <= 0) trail.splice(i, 1);
+      }
+
       // Draw Santa Sleigh
       ctx.save();
       const bob = Math.sin(frame * 0.14) * 3;
@@ -596,11 +621,11 @@
 
       const h = document.createElement('span');
       h.className = 'float-heart';
-      h.textContent = petProgress % 2 === 0 ? '❤️' : '🩷';
+      h.innerHTML = Art.iconHeartSvg(petProgress % 2 === 0 ? '#e56b6f' : '#f3a6b8', 18);
       h.style.left = `${30 + Math.random() * 40}%`;
       h.style.top = '18%';
       catHearts.appendChild(h);
-      setTimeout(() => h.remove(), 1000);
+      setTimeout(() => h.remove(), 1100);
 
       if (petProgress === 3) {
         captionEl.textContent = 'Sắp dậy rồi';
@@ -776,13 +801,14 @@
       card.appendChild(caption);
       slot.appendChild(card);
 
-      // Decorative clothesline with 2 mini polaroids between main cards
+      // Decorative clothesline with sagging curved rope & 2 mini polaroids
       if (idx < total - 1) {
         const line = document.createElement('div');
         line.className = 'clothesline';
         const m1 = cfg.photos[(idx + 1) % total].image;
         const m2 = cfg.photos[(idx + 2) % total].image;
         line.innerHTML = `
+          ${Art.clotheslineSvg()}
           <div class="mini-polaroid"><img src="${m1}" alt="" /></div>
           <div class="mini-polaroid"><img src="${m2}" alt="" /></div>
         `;
@@ -801,11 +827,12 @@
         caption.textContent = photo.caption;
         caption.classList.add('revealed');
         Audio.sparkle();
+        spawnCardSparkles(frame);
         updateHud(`Đã lau ${wipedCount}/${total}`);
 
         if (wipedCount >= total) {
           btnDescend.className = 'btn-primary';
-          btnDescend.textContent = 'Xuống phòng khách thôi! 🎄';
+          btnDescend.textContent = 'Xuống phòng khách thôi!';
         }
       });
     });
@@ -922,7 +949,16 @@
       ctx.beginPath();
       ctx.arc(x, y, 26, 0, Math.PI * 2);
       ctx.fill();
+      Audio.scratch();
       strokeCount++;
+      if (strokeCount % 4 === 0 && canvas.parentElement) {
+        const puff = document.createElement('span');
+        puff.className = 'soot-puff';
+        puff.style.left = `${(x / W) * 100}%`;
+        puff.style.top = `${(y / H) * 100}%`;
+        canvas.parentElement.appendChild(puff);
+        setTimeout(() => puff.remove(), 650);
+      }
       if (strokeCount % 6 === 0) checkProgress();
     }
 
@@ -1031,18 +1067,34 @@
     };
   }
 
+  function spawnCardSparkles(container) {
+    const colors = ['#fce494', '#f3a6b8', '#fffaf0', '#92d1b3'];
+    for (let i = 0; i < 6; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'float-heart';
+      sp.innerHTML = Art.iconSparkleSvg(colors[i % colors.length], 16 + Math.random() * 8);
+      sp.style.left = `${15 + Math.random() * 70}%`;
+      sp.style.top = `${20 + Math.random() * 60}%`;
+      container.appendChild(sp);
+      setTimeout(() => sp.remove(), 1100);
+    }
+  }
+
   function spawnRoomHearts(count) {
     const wrap = $('room-hearts');
-    const icons = ['❤️', '🩷', '💛', '🤍', '✨'];
+    const colors = ['#e56b6f', '#f3a6b8', '#fce494', '#fffaf0'];
     for (let i = 0; i < count; i++) {
       const el = document.createElement('span');
       el.className = 'float-heart';
-      el.textContent = icons[Math.floor(Math.random() * icons.length)];
+      const size = 16 + Math.random() * 12;
+      el.innerHTML =
+        i % 4 === 3
+          ? Art.iconSparkleSvg('#fce494', size)
+          : Art.iconHeartSvg(colors[i % colors.length], size);
       el.style.left = `${22 + Math.random() * 56}%`;
       el.style.top = `${52 + Math.random() * 26}%`;
-      el.style.fontSize = `${14 + Math.random() * 14}px`;
       wrap.appendChild(el);
-      setTimeout(() => el.remove(), 1100);
+      setTimeout(() => el.remove(), 1150);
     }
   }
 
@@ -1068,16 +1120,16 @@
     const heartsWrap = $('letter-hearts');
     heartsWrap.innerHTML = '';
 
-    const icons = ['❤️', '🩷', '💛', '🤍'];
+    const colors = ['#e56b6f', '#f3a6b8', '#fce494', '#fffaf0'];
     const spawnOne = () => {
       const el = document.createElement('span');
       el.className = 'float-heart';
-      el.textContent = icons[Math.floor(Math.random() * icons.length)];
+      const size = 14 + Math.random() * 10;
+      el.innerHTML = Art.iconHeartSvg(colors[Math.floor(Math.random() * colors.length)], size);
       el.style.left = `${8 + Math.random() * 84}%`;
       el.style.top = `${25 + Math.random() * 65}%`;
-      el.style.fontSize = `${13 + Math.random() * 12}px`;
       heartsWrap.appendChild(el);
-      setTimeout(() => el.remove(), 1100);
+      setTimeout(() => el.remove(), 1150);
     };
     for (let i = 0; i < 8; i++) setTimeout(spawnOne, i * 110);
     letterHeartInterval = setInterval(spawnOne, 420);
@@ -1104,10 +1156,18 @@
     if (e.target === stampLightbox) stampLightbox.classList.add('hidden');
   });
 
-  // ==================== SOUND TOGGLE ====================
+  // ==================== SOUND TOGGLE & HAND-DRAWN UI ICONS ====================
+  function renderStaticIcons() {
+    $('btn-sound').innerHTML = Audio.isMuted() ? Art.iconSoundOff() : Art.iconSoundOn();
+    $('btn-customize').innerHTML = Art.iconPencil();
+    $('btn-replay').innerHTML = `${Art.iconReplaySvg()}<span>Chơi lại từ đầu</span>`;
+    $('btn-edit-end').innerHTML = `${Art.iconPencil()}<span>Tạo / Sửa quà</span>`;
+    $('lightbox-cap').innerHTML = `<span>Gửi riêng cho em</span> ${Art.iconHeartSvg('#e56b6f', 16)}`;
+  }
+
   $('btn-sound').addEventListener('click', () => {
     const muted = Audio.toggleMute();
-    $('btn-sound').textContent = muted ? '🔇' : '🔊';
+    $('btn-sound').innerHTML = muted ? Art.iconSoundOff() : Art.iconSoundOn();
     if (!muted) Audio.click();
   });
 
@@ -1126,11 +1186,46 @@
     }
   }
 
+  function renderGiftHistory() {
+    const listEl = $('gift-history-list');
+    const items = Config.getHistory();
+    if (!items.length) {
+      listEl.innerHTML = '<div class="hint-text" style="margin:0;">Chưa có link nào. Bấm "Tạo link tặng" để lưu lên Cloud nhé!</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      row.innerHTML = `
+        <div class="history-meta">
+          <div class="history-name">${escapeHtml(item.title || 'Hộp quà Noel')}</div>
+          <div class="history-id">${escapeHtml(item.id)}</div>
+        </div>
+        <div class="history-actions">
+          <button type="button" class="mini-pill-btn" data-copy-url="${escapeAttr(item.url)}">Copy</button>
+          <a class="mini-pill-btn" href="${escapeAttr(item.url)}" target="_blank" rel="noopener">Mở</a>
+        </div>
+      `;
+      listEl.appendChild(row);
+      const copyBtn = row.querySelector('[data-copy-url]');
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(item.url);
+        } catch {}
+        copyBtn.textContent = 'Đã copy';
+        Audio.pickup();
+        setTimeout(() => (copyBtn.textContent = 'Copy'), 1500);
+      });
+    });
+  }
+
   function openCustomizeModal() {
     Audio.click();
     draftCfg = JSON.parse(JSON.stringify(cfg));
     renderPhotoEditorList();
     updateStampEditorPreview();
+    renderGiftHistory();
     $('edit-letter-title').value = draftCfg.letterTitle;
     $('edit-letter-body').value = draftCfg.letterBody;
     $('edit-letter-sign').value = draftCfg.letterSignature;
@@ -1303,6 +1398,13 @@
       if (currentScene === 'letter') startLetterStage();
 
       const shareUrl = `${window.location.origin}/?gift=${encodeURIComponent(saveData.id)}`;
+      Config.addHistory({
+        id: saveData.id,
+        title: finalPayload.letterTitle,
+        url: shareUrl,
+        createdAt: new Date().toISOString()
+      });
+      renderGiftHistory();
       $('share-link-input').value = shareUrl;
       $('share-open-link').href = shareUrl;
       $('share-result-box').classList.remove('hidden');
@@ -1449,6 +1551,7 @@
 
   // ==================== BOOT ====================
   async function boot() {
+    renderStaticIcons();
     initSnow();
     window.addEventListener('resize', initSnow);
     loopSnow();

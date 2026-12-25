@@ -56,6 +56,9 @@ export default async function handler(req, res) {
           image: String(p?.image || ''),
           caption: String(p?.caption || '').slice(0, 160)
         })),
+        hangingPhotos: Array.isArray(body.hangingPhotos)
+          ? body.hangingPhotos.slice(0, 14).map((u) => String(u || ''))
+          : [],
         letterTitle: String(body.letterTitle || 'Gửi em, mùa Noel này').slice(0, 120),
         letterStamp: typeof body.letterStamp === 'string' ? body.letterStamp : '',
         letterBody: String(body.letterBody || '').slice(0, 3000),

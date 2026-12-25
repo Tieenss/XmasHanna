@@ -837,16 +837,24 @@
       card.appendChild(caption);
       slot.appendChild(card);
 
-      // Decorative clothesline with sagging curved rope & 2 mini polaroids
+      // Decorative clothesline with sagging curved rope & 2 separate gently-swaying mini polaroids
       if (idx < total - 1) {
         const line = document.createElement('div');
         line.className = 'clothesline';
-        const m1 = cfg.photos[(idx + 1) % total].image;
-        const m2 = cfg.photos[(idx + 2) % total].image;
+        const hanging =
+          Array.isArray(cfg.hangingPhotos) && cfg.hangingPhotos.length >= 14
+            ? cfg.hangingPhotos
+            : Config.getDefaultConfig().hangingPhotos;
+        const m1 = hanging[idx * 2] || Art.samplePhotoDataUrl((idx * 2 + 3) % 8);
+        const m2 = hanging[idx * 2 + 1] || Art.samplePhotoDataUrl((idx * 2 + 4) % 8);
+        const dur1 = (3.4 + (idx % 3) * 0.45).toFixed(2);
+        const dur2 = (3.9 + ((idx + 1) % 3) * 0.42).toFixed(2);
+        const del1 = (-0.5 * idx).toFixed(2);
+        const del2 = (-1.1 - 0.4 * idx).toFixed(2);
         line.innerHTML = `
           ${Art.clotheslineSvg()}
-          <div class="mini-polaroid"><img src="${m1}" alt="" /></div>
-          <div class="mini-polaroid"><img src="${m2}" alt="" /></div>
+          <div class="mini-polaroid sway-a" style="--sway-dur:${dur1}s;--sway-delay:${del1}s;"><img src="${m1}" alt="" /></div>
+          <div class="mini-polaroid sway-b" style="--sway-dur:${dur2}s;--sway-delay:${del2}s;"><img src="${m2}" alt="" /></div>
         `;
         slot.appendChild(line);
       }
@@ -1217,10 +1225,31 @@
     document.querySelectorAll('.photo-editor-item').forEach((el, i) => {
       el.classList.toggle('paste-target', target.type === 'photo' && target.idx === i);
     });
+    document.querySelectorAll('.hanging-editor-card').forEach((el, i) => {
+      el.classList.toggle('paste-target', target.type === 'hanging' && target.idx === i);
+    });
     const stampBox = document.querySelector('.stamp-editor-box');
     if (stampBox) {
       stampBox.classList.toggle('paste-target', target.type === 'stamp');
     }
+  }
+
+  function applyImageFilesToHanging(files, startIdx) {
+    const imgFiles = Array.from(files || []).filter((f) => f && f.type && f.type.startsWith('image/'));
+    if (!imgFiles.length) return;
+    if (!Array.isArray(draftCfg.hangingPhotos) || draftCfg.hangingPhotos.length !== 14) {
+      draftCfg.hangingPhotos = Config.getDefaultConfig().hangingPhotos;
+    }
+    imgFiles.forEach((file, offset) => {
+      const targetIdx = startIdx + offset;
+      if (targetIdx >= 14) return;
+      compressImageFile(file, 420, 0.8).then((dataUrl) => {
+        draftCfg.hangingPhotos[targetIdx] = dataUrl;
+        const thumb = document.querySelector(`.hanging-editor-card[data-hang="${targetIdx}"] .hanging-editor-thumb`);
+        if (thumb) thumb.src = dataUrl;
+        Audio.pickup();
+      });
+    });
   }
 
   function applyImageFilesToSlot(files, startIdx) {
@@ -1315,7 +1344,11 @@
   function openCustomizeModal() {
     Audio.click();
     draftCfg = JSON.parse(JSON.stringify(cfg));
+    if (!Array.isArray(draftCfg.hangingPhotos) || draftCfg.hangingPhotos.length !== 14) {
+      draftCfg.hangingPhotos = Config.getDefaultConfig().hangingPhotos;
+    }
     renderPhotoEditorList();
+    renderHangingEditorGrid();
     updateStampEditorPreview();
     renderGiftHistory();
     $('edit-letter-title').value = draftCfg.letterTitle;
@@ -1387,6 +1420,47 @@
     setActivePasteTarget({ type: 'photo', idx: 0 });
   }
 
+  function renderHangingEditorGrid() {
+    const grid = $('hanging-editor-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const list =
+      Array.isArray(draftCfg.hangingPhotos) && draftCfg.hangingPhotos.length === 14
+        ? draftCfg.hangingPhotos
+        : Config.getDefaultConfig().hangingPhotos;
+    draftCfg.hangingPhotos = list;
+
+    list.forEach((imgSrc, idx) => {
+      const card = document.createElement('div');
+      card.className = 'hanging-editor-card';
+      card.dataset.hang = idx;
+      card.innerHTML = `
+        <img class="hanging-editor-thumb" src="${imgSrc}" alt="Ảnh treo #${idx + 1}" />
+        <div class="hanging-editor-bar">
+          <span>Dây ${Math.floor(idx / 2) + 1} • #${(idx % 2) + 1}</span>
+          <label class="upload-mini-btn">
+            📷 Chọn
+            <input type="file" accept="image/*" hidden />
+          </label>
+        </div>
+      `;
+      grid.appendChild(card);
+
+      const fileInput = card.querySelector('input[type="file"]');
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length) {
+          applyImageFilesToHanging(e.target.files, idx);
+        }
+      });
+
+      bindDropZone(
+        card,
+        (files) => applyImageFilesToHanging(files, idx),
+        () => setActivePasteTarget({ type: 'hanging', idx })
+      );
+    });
+  }
+
   // Bind drag & drop + click-to-paste on stamp editor box
   const stampBoxEl = document.querySelector('.stamp-editor-box');
   if (stampBoxEl) {
@@ -1416,8 +1490,10 @@
     const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;
     if (activeTab === 'tab-letter' || activePasteTarget.type === 'stamp') {
       applyImageFileToStamp(imageFiles[0]);
+    } else if (activeTab === 'tab-hanging' || activePasteTarget.type === 'hanging') {
+      applyImageFilesToHanging(imageFiles, activePasteTarget.type === 'hanging' ? activePasteTarget.idx : 0);
     } else {
-      applyImageFilesToSlot(imageFiles, activePasteTarget.idx || 0);
+      applyImageFilesToSlot(imageFiles, activePasteTarget.type === 'photo' ? activePasteTarget.idx : 0);
     }
   });
 
@@ -1501,10 +1577,38 @@
         uploadedStamp = upStampData.url;
       }
 
+      // Upload any base64 hanging mini-photos to Vercel Blob in parallel
+      const hangingSource =
+        Array.isArray(draftCfg.hangingPhotos) && draftCfg.hangingPhotos.length === 14
+          ? draftCfg.hangingPhotos
+          : Config.getDefaultConfig().hangingPhotos;
+      const uploadedHanging = await Promise.all(
+        hangingSource.map(async (imgUrl, idx) => {
+          if (
+            typeof imgUrl === 'string' &&
+            imgUrl.startsWith('data:image/') &&
+            !imgUrl.startsWith('data:image/svg+xml')
+          ) {
+            const upRes = await fetch('/api/upload-image', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ dataUrl: imgUrl, index: 20 + idx })
+            });
+            const upData = await upRes.json();
+            if (!upRes.ok || !upData.url) {
+              throw new Error(upData.error || `Không tải được ảnh treo #${idx + 1}`);
+            }
+            return upData.url;
+          }
+          return imgUrl;
+        })
+      );
+
       const finalPayload = {
         introTitle: draftCfg.introTitle,
         introSubtitle: draftCfg.introSubtitle,
         photos: uploadedPhotos,
+        hangingPhotos: uploadedHanging,
         letterTitle: draftCfg.letterTitle,
         letterStamp: uploadedStamp,
         letterBody: draftCfg.letterBody,
@@ -1608,6 +1712,7 @@
     cfg = Config.reset();
     draftCfg = JSON.parse(JSON.stringify(cfg));
     renderPhotoEditorList();
+    renderHangingEditorGrid();
     updateStampEditorPreview();
     $('edit-letter-title').value = draftCfg.letterTitle;
     $('edit-letter-body').value = draftCfg.letterBody;

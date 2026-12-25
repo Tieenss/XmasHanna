@@ -182,7 +182,8 @@
         <button id="btn-close-modal" class="modal-close" aria-label="Đóng">✕</button>
       </div>
       <div class="modal-tabs">
-        <button class="tab-btn active" data-tab="tab-photos">8 Tấm ảnh</button>
+        <button class="tab-btn active" data-tab="tab-photos">8 Ảnh cạo</button>
+        <button class="tab-btn" data-tab="tab-hanging">Ảnh treo dây</button>
         <button class="tab-btn" data-tab="tab-letter">Lá thư</button>
         <button class="tab-btn" data-tab="tab-intro">Link & Lưu</button>
       </div>
@@ -191,6 +192,11 @@
         <div id="tab-photos" class="tab-panel active">
           <p class="hint-text">Chọn ảnh, <b>kéo thả ảnh</b> vào từng ô (kéo nhiều ảnh cùng lúc được), hoặc bấm vào ô rồi nhấn <b>Ctrl+V</b> để dán ảnh nhanh:</p>
           <div id="photo-editor-list" class="photo-editor-list"></div>
+        </div>
+        <!-- Tab 1b: Hanging Mini Photos -->
+        <div id="tab-hanging" class="tab-panel">
+          <p class="hint-text">14 tấm ảnh nhỏ treo trên 7 dây phơi trong ống khói (tách riêng với 8 tấm cần cạo). Có thể <b>kéo thả nhiều ảnh cùng lúc</b> hoặc chọn ô rồi nhấn <b>Ctrl+V</b>:</p>
+          <div id="hanging-editor-grid" class="hanging-editor-grid"></div>
         </div>
         <!-- Tab 2: Letter -->
         <div id="tab-letter" class="tab-panel">

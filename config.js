@@ -42,6 +42,9 @@ window.XmasConfig = (function () {
           caption: 'Chuyến đi gần nhất của tụi mình'
         }
       ],
+      hangingPhotos: Array.from({ length: 14 }, (_, i) =>
+        window.XmasArt.samplePhotoDataUrl((i + 3) % 8)
+      ),
       letterTitle: 'Gửi em, mùa Noel này',
       letterStamp: window.XmasArt.samplePhotoDataUrl(0),
       letterBody:
@@ -66,6 +69,10 @@ window.XmasConfig = (function () {
                 caption: typeof p.caption === 'string' ? p.caption : def.photos[i].caption
               }))
             : def.photos,
+        hangingPhotos:
+          Array.isArray(parsed.hangingPhotos) && parsed.hangingPhotos.length === 14
+            ? parsed.hangingPhotos.map((u, i) => u || def.hangingPhotos[i])
+            : def.hangingPhotos,
         letterTitle: parsed.letterTitle || def.letterTitle,
         letterStamp:
           typeof parsed.letterStamp === 'string' ? parsed.letterStamp : def.letterStamp,

@@ -735,10 +735,27 @@ html, body {
   border-radius: 6px;
   padding: 6px 6px 14px;
   box-shadow: 2px 4px 0 rgba(59, 46, 42, 0.3);
+  transform-origin: 50% -6px;
+  will-change: transform;
 }
 
-.mini-polaroid:first-child { transform: rotate(-3deg); }
-.mini-polaroid:last-child { transform: rotate(2.5deg); }
+.mini-polaroid.sway-a {
+  animation: polaroidSwayA var(--sway-dur, 3.8s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.mini-polaroid.sway-b {
+  animation: polaroidSwayB var(--sway-dur, 4.3s) ease-in-out var(--sway-delay, -1.2s) infinite;
+}
+
+@keyframes polaroidSwayA {
+  0%, 100% { transform: rotate(-4.2deg); }
+  50% { transform: rotate(2.4deg); }
+}
+
+@keyframes polaroidSwayB {
+  0%, 100% { transform: rotate(3.8deg); }
+  50% { transform: rotate(-2.8deg); }
+}
 
 .mini-polaroid::before {
   content: '';
@@ -1294,17 +1311,56 @@ html, body {
 }
 
 .photo-editor-item.paste-target,
-.stamp-editor-box.paste-target {
+.stamp-editor-box.paste-target,
+.hanging-editor-card.paste-target {
   background: #fffbeb;
   box-shadow: 0 0 0 2.5px #f8d882;
 }
 
 .photo-editor-item.drag-over,
-.stamp-editor-box.drag-over {
+.stamp-editor-box.drag-over,
+.hanging-editor-card.drag-over {
   background: #fef3c7;
   border-style: dashed;
   border-color: #c94f4f;
   box-shadow: 0 0 0 3px rgba(248, 216, 130, 0.7);
+}
+
+.hanging-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.hanging-editor-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hanging-editor-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1.02;
+  object-fit: cover;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #f2ead8;
+}
+
+.hanging-editor-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .paste-hint-tag {

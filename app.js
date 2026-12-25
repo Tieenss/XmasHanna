@@ -234,6 +234,7 @@
       else if (n === 7) captionEl.textContent = 'Một tấm nữa thôi!';
       else if (n >= 4) captionEl.textContent = 'Nửa đường rồi, giỏi ghê';
       else if (n >= 1) captionEl.textContent = 'Đúng rồi đó, nhặt đủ 8 tấm nha';
+      else captionEl.textContent = 'Kéo lên xuống để lái, né mấy đám mây cáu nha';
     }
 
     function spawnHeartBurst(x, y, color = '#e56b6f') {
@@ -440,12 +441,27 @@
         const dy = c.y - hitCy;
         if (!finishing && !c.hit && player.hurtTimer === 0 && Math.hypot(dx, dy) < 46) {
           c.hit = true;
-          player.hurtTimer = 38;
+          player.hurtTimer = 42;
           Audio.bump();
-          captionEl.textContent = 'Á! Đụng mây cáu rồi, né né ra nha';
+          if (collected > 0) {
+            collected--;
+            updateHud(`Ảnh ${collected}/8`);
+            // Floating "-1" + tumbling lost Polaroid effect
+            particles.push({
+              x: player.x + player.w * 0.52,
+              y: player.y + 8,
+              vx: -1.1,
+              vy: -1.8,
+              life: 46,
+              isLostText: true
+            });
+            captionEl.textContent = 'Á! Đụng mây cáu bị rơi mất 1 tấm rồi!';
+          } else {
+            captionEl.textContent = 'Á! Đụng mây cáu rồi, né né ra nha';
+          }
           setTimeout(() => {
             if (currentScene === 'sleigh' && !finishing) setProgressCaption(collected);
-          }, 1200);
+          }, 1350);
         }
         if (c.x < -60) clouds.splice(i, 1);
       }
@@ -494,8 +510,17 @@
         pt.life--;
         ctx.save();
         ctx.globalAlpha = Math.max(0, pt.life / 45);
-        ctx.fillStyle = pt.color;
-        drawHeart(ctx, pt.x, pt.y, pt.size * 0.5);
+        if (pt.isLostText) {
+          ctx.font = '700 20px Mali, sans-serif';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#3b2e2a';
+          ctx.strokeText('-1 ảnh', pt.x, pt.y);
+          ctx.fillStyle = '#ff9a9a';
+          ctx.fillText('-1 ảnh', pt.x, pt.y);
+        } else {
+          ctx.fillStyle = pt.color;
+          drawHeart(ctx, pt.x, pt.y, pt.size * 0.5);
+        }
         ctx.restore();
         if (pt.life <= 0) particles.splice(i, 1);
       }
@@ -667,17 +692,28 @@
     let sway = 0;
     function tickRoof() {
       if (currentScene !== 'roof') return;
-      sway += 0.05;
+      sway += 0.036;
 
       if (phase === 'parachute') {
-        if (roofKeys.left) px -= 3.4;
-        if (roofKeys.right) px += 3.4;
+        let steerTilt = 0;
+        if (roofKeys.left) {
+          px -= 2.9;
+          steerTilt = -8;
+        }
+        if (roofKeys.right) {
+          px += 2.9;
+          steerTilt = 8;
+        }
+        // Gentle winter breeze drift + slow floaty descent
+        px += Math.sin(sway) * 0.42;
         px = Math.max(55, Math.min(shellRect.width - 55, px));
-        py += 1.65;
+        py += 0.78 + Math.cos(sway * 2) * 0.14;
 
+        const swingAngle = Math.sin(sway) * 14 + steerTilt;
+        const squash = Math.sin(sway * 2) * 0.025;
         parachuteEl.style.left = `${px}px`;
         parachuteEl.style.top = `${py}px`;
-        parachuteEl.style.transform = `translate(-50%, -50%) rotate(${Math.sin(sway) * 6}deg)`;
+        parachuteEl.style.transform = `translate(-50%, -50%) rotate(${swingAngle.toFixed(2)}deg) scale(${(1 + squash).toFixed(3)}, ${(1 - squash).toFixed(3)})`;
 
         if (py >= roofTopY - 26) {
           if (Math.abs(px - matCenterX) <= 68) {

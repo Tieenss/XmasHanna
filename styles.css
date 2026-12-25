@@ -970,21 +970,117 @@ html, body {
   background-position: 0 20px;
   border: 3px solid var(--ink);
   border-radius: 16px;
-  padding: 18px 18px 14px;
+  padding: 18px 16px 14px 18px;
   box-shadow: 5px 7px 0 rgba(59, 46, 42, 0.4);
   z-index: 3;
   display: flex;
   flex-direction: column;
-  max-height: 64dvh;
+  max-height: 68dvh;
   overflow: hidden;
 }
 
+.letter-body-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
 .letter-scroll-area {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding-right: 4px;
   padding-bottom: 18px;
-  mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.letter-scroll-area::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom always-visible hand-drawn scrollbar for iOS / Messenger / Desktop */
+.letter-scrollbar {
+  position: relative;
+  width: 8px;
+  flex-shrink: 0;
+  background: rgba(59, 46, 42, 0.12);
+  border: 1.5px solid rgba(59, 46, 42, 0.28);
+  border-radius: 999px;
+  margin: 4px 0 10px;
+}
+
+.letter-scrollbar-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36%;
+  background: #d67c72;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  transition: top 0.06s linear;
+}
+
+.letter-scroll-hint {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b73e3e;
+  padding-top: 6px;
+  animation: hintBounce 1.6s ease-in-out infinite;
+}
+
+@keyframes hintBounce {
+  0%, 100% { transform: translateY(0); opacity: 0.78; }
+  50% { transform: translateY(3px); opacity: 1; }
+}
+
+.typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: #b73e3e;
+  margin-left: 2px;
+  vertical-align: -2px;
+  animation: caretBlink 0.75s step-end infinite;
+}
+
+@keyframes caretBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* Replay Confirmation Popup */
+.confirm-card {
+  width: min(86vw, 320px);
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 20px 18px 18px;
+  box-shadow: 5px 7px 0 var(--ink);
+  text-align: center;
+  animation: letterReveal 0.25s ease forwards;
+}
+
+.confirm-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  color: #b73e3e;
+}
+
+.confirm-desc {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
 }
 
 .letter-header-row {

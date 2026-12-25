@@ -29,6 +29,7 @@
       <!-- Top utility bar (subtle sound & customize icons) -->
       <div class="top-controls">
         <div id="hud-badge" class="hud-badge hidden">Ảnh 0/8</div>
+        <button id="btn-replay-top" class="icon-btn hidden" title="Chơi lại từ đầu" aria-label="Chơi lại từ đầu"></button>
         <div class="top-right-btns">
           <button id="btn-sound" class="icon-btn" title="Bật/tắt âm thanh" aria-label="Bật tắt âm thanh"></button>
           <button id="btn-customize" class="icon-btn" title="Tùy chỉnh ảnh & lời chúc" aria-label="Tùy chỉnh"></button>
@@ -165,17 +166,35 @@
                 <span class="stamp-hint">Chạm vào ảnh</span>
               </button>
             </div>
-            <div class="letter-scroll-area">
-              <div id="letter-body" class="letter-body"></div>
-              <div id="letter-signature" class="letter-signature"></div>
+            <div class="letter-body-wrap">
+              <div id="letter-scroll-area" class="letter-scroll-area">
+                <div id="letter-body" class="letter-body"></div>
+                <div id="letter-signature" class="letter-signature"></div>
+              </div>
+              <!-- Always-visible custom hand-drawn scrollbar (works on iOS/Messenger too!) -->
+              <div id="letter-scrollbar" class="letter-scrollbar hidden" aria-hidden="true">
+                <div id="letter-scrollbar-thumb" class="letter-scrollbar-thumb"></div>
+              </div>
             </div>
+            <div id="letter-scroll-hint" class="letter-scroll-hint hidden">↓ Vuốt xuống đọc tiếp</div>
           </div>
           <div class="letter-actions">
-            <button id="btn-replay" class="btn-primary btn-sm btn-with-icon"></button>
             <button id="btn-edit-end" class="btn-secondary btn-sm btn-with-icon"></button>
           </div>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- REPLAY CONFIRMATION MODAL -->
+  <div id="replay-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="replay-modal-title">
+    <div class="confirm-card">
+      <h3 id="replay-modal-title" class="confirm-title">Chơi lại từ đầu nhé?</h3>
+      <p class="confirm-desc">Hành trình lái xe tuần lộc, vuốt mèo và lau bồ hóng sẽ bắt đầu lại từ đầu nha.</p>
+      <div class="confirm-actions">
+        <button id="btn-cancel-replay" class="btn-secondary btn-sm" type="button">Ở lại đọc thư</button>
+        <button id="btn-confirm-replay" class="btn-primary btn-sm" type="button">Chơi lại luôn</button>
+      </div>
     </div>
   </div>
 

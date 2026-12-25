@@ -9,6 +9,7 @@
   let sleighAnimId = null;
   let roofAnimId = null;
   let letterHeartInterval = null;
+  let typewriterTimer = null;
 
   // DOM helpers
   const $ = (id) => document.getElementById(id);
@@ -95,6 +96,9 @@
       const hideEdit = (name !== 'intro' && name !== 'letter') || (isSharedView && name === 'intro');
       $('btn-customize').classList.toggle('hidden', hideEdit);
 
+      // Subtle replay button at top-left ONLY on the final letter screen
+      $('btn-replay-top').classList.toggle('hidden', name !== 'letter');
+
       if (name === 'intro') {
         hudBadge.classList.add('hidden');
         renderIntro();
@@ -139,6 +143,10 @@
     if (letterHeartInterval) {
       clearInterval(letterHeartInterval);
       letterHeartInterval = null;
+    }
+    if (typewriterTimer) {
+      clearTimeout(typewriterTimer);
+      typewriterTimer = null;
     }
   }
 
@@ -1143,11 +1151,44 @@
   }
 
   // ==================== STAGE 6: LOVE LETTER ====================
+  function updateLetterScrollbar() {
+    const area = $('letter-scroll-area');
+    const bar = $('letter-scrollbar');
+    const thumb = $('letter-scrollbar-thumb');
+    const hint = $('letter-scroll-hint');
+    if (!area || !bar || !thumb) return;
+
+    const overflow = area.scrollHeight - area.clientHeight;
+    if (overflow <= 6) {
+      bar.classList.add('hidden');
+      hint.classList.add('hidden');
+      return;
+    }
+
+    bar.classList.remove('hidden');
+    const ratio = area.clientHeight / area.scrollHeight;
+    const thumbPct = Math.max(18, Math.min(85, ratio * 100));
+    const scrollPct = area.scrollTop / overflow;
+    const topPct = scrollPct * (100 - thumbPct);
+
+    thumb.style.height = `${thumbPct.toFixed(1)}%`;
+    thumb.style.top = `${topPct.toFixed(1)}%`;
+
+    // Show subtle "Vuốt xuống đọc tiếp" hint while user hasn't reached bottom
+    hint.classList.toggle('hidden', area.scrollTop >= overflow - 14);
+  }
+
   function startLetterStage() {
     $('letter-buddies').innerHTML = Art.letterBuddiesSvg();
     $('letter-title').textContent = cfg.letterTitle;
-    $('letter-body').textContent = cfg.letterBody;
-    $('letter-signature').textContent = cfg.letterSignature;
+
+    const bodyEl = $('letter-body');
+    const signEl = $('letter-signature');
+    const scrollArea = $('letter-scroll-area');
+
+    bodyEl.textContent = '';
+    signEl.textContent = '';
+    scrollArea.scrollTop = 0;
 
     const stampBtn = $('letter-stamp-btn');
     const stampImg = $('letter-stamp-img');
@@ -1160,6 +1201,82 @@
       stampBtn.classList.add('hidden');
       headerRow.classList.add('no-stamp');
     }
+
+    // Typewriter animation for letter body & signature
+    const fullBody = cfg.letterBody || '';
+    const fullSign = cfg.letterSignature || '';
+    let charIdx = 0;
+    let typingSign = false;
+    let signIdx = 0;
+    let userScrolledManually = false;
+    let typingDone = false;
+
+    const caret = document.createElement('span');
+    caret.className = 'typing-caret';
+
+    const finishTypingImmediately = () => {
+      if (typingDone) return;
+      typingDone = true;
+      if (typewriterTimer) {
+        clearTimeout(typewriterTimer);
+        typewriterTimer = null;
+      }
+      caret.remove();
+      bodyEl.textContent = fullBody;
+      signEl.textContent = fullSign;
+      requestAnimationFrame(updateLetterScrollbar);
+    };
+
+    // Tap letter area while typing to reveal full text immediately
+    scrollArea.onclick = () => {
+      if (!typingDone) finishTypingImmediately();
+    };
+    scrollArea.onscroll = () => {
+      updateLetterScrollbar();
+      const distFromBottom = scrollArea.scrollHeight - scrollArea.clientHeight - scrollArea.scrollTop;
+      if (!typingDone && distFromBottom > 36) userScrolledManually = true;
+    };
+
+    function stepTypewriter() {
+      if (currentScene !== 'letter' || typingDone) return;
+
+      if (!typingSign) {
+        if (charIdx < fullBody.length) {
+          charIdx++;
+          bodyEl.textContent = fullBody.slice(0, charIdx);
+          bodyEl.appendChild(caret);
+          const ch = fullBody[charIdx - 1];
+          const delay = ch === '\n' ? 170 : ch === '.' || ch === '!' || ch === '?' ? 140 : ch === ',' ? 80 : 30;
+          if (!userScrolledManually) {
+            scrollArea.scrollTop = scrollArea.scrollHeight;
+          }
+          updateLetterScrollbar();
+          typewriterTimer = setTimeout(stepTypewriter, delay);
+          return;
+        }
+        typingSign = true;
+        typewriterTimer = setTimeout(stepTypewriter, 220);
+        return;
+      }
+
+      if (signIdx < fullSign.length) {
+        signIdx++;
+        signEl.textContent = fullSign.slice(0, signIdx);
+        signEl.appendChild(caret);
+        if (!userScrolledManually) {
+          scrollArea.scrollTop = scrollArea.scrollHeight;
+        }
+        updateLetterScrollbar();
+        typewriterTimer = setTimeout(stepTypewriter, 36);
+      } else {
+        typingDone = true;
+        caret.remove();
+        updateLetterScrollbar();
+      }
+    }
+
+    updateLetterScrollbar();
+    typewriterTimer = setTimeout(stepTypewriter, 360);
 
     const heartsWrap = $('letter-hearts');
     heartsWrap.innerHTML = '';
@@ -1179,9 +1296,23 @@
     letterHeartInterval = setInterval(spawnOne, 420);
   }
 
-  $('btn-replay').addEventListener('click', () => {
+  // Subtle top-left replay button with confirmation modal
+  const replayModal = $('replay-modal');
+  $('btn-replay-top').addEventListener('click', () => {
     Audio.click();
+    replayModal.classList.remove('hidden');
+  });
+  $('btn-cancel-replay').addEventListener('click', () => {
+    Audio.click();
+    replayModal.classList.add('hidden');
+  });
+  $('btn-confirm-replay').addEventListener('click', () => {
+    Audio.click();
+    replayModal.classList.add('hidden');
     showScene('intro', true);
+  });
+  replayModal.addEventListener('click', (e) => {
+    if (e.target === replayModal) replayModal.classList.add('hidden');
   });
 
   // Stamp photo lightbox
@@ -1204,7 +1335,7 @@
   function renderStaticIcons() {
     $('btn-sound').innerHTML = Audio.isMuted() ? Art.iconSoundOff() : Art.iconSoundOn();
     $('btn-customize').innerHTML = Art.iconPencil();
-    $('btn-replay').innerHTML = `${Art.iconReplaySvg()}<span>Chơi lại từ đầu</span>`;
+    $('btn-replay-top').innerHTML = Art.iconReplaySvg();
     $('btn-edit-end').innerHTML = `${Art.iconPencil()}<span>Tạo / Sửa quà</span>`;
     $('lightbox-cap').innerHTML = `<span>Gửi riêng cho em</span> ${Art.iconHeartSvg('#e56b6f', 16)}`;
   }

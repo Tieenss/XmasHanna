@@ -42,6 +42,7 @@ window.XmasConfig = (function () {
         }
       ],
       letterTitle: 'Gửi em, mùa Noel này',
+      letterStamp: window.XmasArt.samplePhotoDataUrl(0),
       letterBody:
         'Cảm ơn em đã luôn ở bên anh, mang thật nhiều niềm vui và sự ấm áp đến cho mỗi ngày trôi qua.\n\nMong rằng mùa Giáng Sinh này và thật nhiều mùa đông sau nữa, tụi mình vẫn sẽ cùng nhau lưu giữ thêm thật nhiều kỷ niệm dễ thương như thế này nhé!\n\nChúc em một mùa Noel thật an lành và hạnh phúc.',
       letterSignature: 'Thương em,\nNgười luôn bên em'
@@ -65,6 +66,8 @@ window.XmasConfig = (function () {
               }))
             : def.photos,
         letterTitle: parsed.letterTitle || def.letterTitle,
+        letterStamp:
+          typeof parsed.letterStamp === 'string' ? parsed.letterStamp : def.letterStamp,
         letterBody: parsed.letterBody || def.letterBody,
         letterSignature: parsed.letterSignature || def.letterSignature
       };

@@ -57,6 +57,7 @@ export default async function handler(req, res) {
           caption: String(p?.caption || '').slice(0, 160)
         })),
         letterTitle: String(body.letterTitle || 'Gửi em, mùa Noel này').slice(0, 120),
+        letterStamp: typeof body.letterStamp === 'string' ? body.letterStamp : '',
         letterBody: String(body.letterBody || '').slice(0, 3000),
         letterSignature: String(body.letterSignature || '').slice(0, 160)
       };

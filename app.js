@@ -1053,6 +1053,18 @@
     $('letter-body').textContent = cfg.letterBody;
     $('letter-signature').textContent = cfg.letterSignature;
 
+    const stampBtn = $('letter-stamp-btn');
+    const stampImg = $('letter-stamp-img');
+    const headerRow = stampBtn.closest('.letter-header-row');
+    if (cfg.letterStamp) {
+      stampImg.src = cfg.letterStamp;
+      stampBtn.classList.remove('hidden');
+      headerRow.classList.remove('no-stamp');
+    } else {
+      stampBtn.classList.add('hidden');
+      headerRow.classList.add('no-stamp');
+    }
+
     const heartsWrap = $('letter-hearts');
     heartsWrap.innerHTML = '';
 
@@ -1076,6 +1088,22 @@
     showScene('intro', true);
   });
 
+  // Stamp photo lightbox
+  const stampLightbox = $('stamp-lightbox');
+  $('letter-stamp-btn').addEventListener('click', () => {
+    if (!cfg.letterStamp) return;
+    Audio.sparkle();
+    $('lightbox-img').src = cfg.letterStamp;
+    stampLightbox.classList.remove('hidden');
+  });
+  $('btn-close-lightbox').addEventListener('click', () => {
+    Audio.click();
+    stampLightbox.classList.add('hidden');
+  });
+  stampLightbox.addEventListener('click', (e) => {
+    if (e.target === stampLightbox) stampLightbox.classList.add('hidden');
+  });
+
   // ==================== SOUND TOGGLE ====================
   $('btn-sound').addEventListener('click', () => {
     const muted = Audio.toggleMute();
@@ -1087,10 +1115,22 @@
   const modal = $('custom-modal');
   let draftCfg = null;
 
+  function updateStampEditorPreview() {
+    const thumb = $('edit-stamp-preview');
+    if (draftCfg.letterStamp) {
+      thumb.src = draftCfg.letterStamp;
+      thumb.classList.remove('empty');
+    } else {
+      thumb.src = Art.samplePhotoDataUrl(0);
+      thumb.classList.add('empty');
+    }
+  }
+
   function openCustomizeModal() {
     Audio.click();
     draftCfg = JSON.parse(JSON.stringify(cfg));
     renderPhotoEditorList();
+    updateStampEditorPreview();
     $('edit-letter-title').value = draftCfg.letterTitle;
     $('edit-letter-body').value = draftCfg.letterBody;
     $('edit-letter-sign').value = draftCfg.letterSignature;
@@ -1099,6 +1139,22 @@
     $('share-result-box').classList.add('hidden');
     modal.classList.remove('hidden');
   }
+
+  $('input-stamp-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    compressImageFile(file, 540, 0.84).then((dataUrl) => {
+      draftCfg.letterStamp = dataUrl;
+      updateStampEditorPreview();
+      Audio.pickup();
+    });
+  });
+
+  $('btn-clear-stamp').addEventListener('click', () => {
+    draftCfg.letterStamp = '';
+    updateStampEditorPreview();
+    Audio.click();
+  });
 
   function renderPhotoEditorList() {
     const list = $('photo-editor-list');
@@ -1201,11 +1257,30 @@
         })
       );
 
+      let uploadedStamp = draftCfg.letterStamp || '';
+      if (
+        typeof uploadedStamp === 'string' &&
+        uploadedStamp.startsWith('data:image/') &&
+        !uploadedStamp.startsWith('data:image/svg+xml')
+      ) {
+        const upStampRes = await fetch('/api/upload-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUrl: uploadedStamp, index: 99 })
+        });
+        const upStampData = await upStampRes.json();
+        if (!upStampRes.ok || !upStampData.url) {
+          throw new Error(upStampData.error || 'Không tải được ảnh con tem');
+        }
+        uploadedStamp = upStampData.url;
+      }
+
       const finalPayload = {
         introTitle: draftCfg.introTitle,
         introSubtitle: draftCfg.introSubtitle,
         photos: uploadedPhotos,
         letterTitle: draftCfg.letterTitle,
+        letterStamp: uploadedStamp,
         letterBody: draftCfg.letterBody,
         letterSignature: draftCfg.letterSignature
       };
@@ -1300,6 +1375,7 @@
     cfg = Config.reset();
     draftCfg = JSON.parse(JSON.stringify(cfg));
     renderPhotoEditorList();
+    updateStampEditorPreview();
     $('edit-letter-title').value = draftCfg.letterTitle;
     $('edit-letter-body').value = draftCfg.letterBody;
     $('edit-letter-sign').value = draftCfg.letterSignature;

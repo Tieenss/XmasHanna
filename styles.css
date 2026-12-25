@@ -1168,4 +1168,57 @@ html, body {
   background: #f5eee0;
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.share-result-box {
+  padding: 12px 16px;
+  background: #e9f6ee;
+  border-top: 2.5px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-result-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #2f5e44;
+}
+
+.share-link-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.share-link-input {
+  flex: 1;
+  font-size: 13px;
+  background: #fff;
+}
+
+.share-open-link {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c5b82;
+  text-decoration: underline;
+  align-self: flex-start;
+}
+
+.cloud-toast {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  background: var(--cream);
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 3px 3px 0 var(--ink);
+  white-space: nowrap;
 }

@@ -138,7 +138,7 @@
           </div>
           <div class="letter-actions">
             <button id="btn-replay" class="btn-primary btn-sm">Chơi lại từ đầu 🎄</button>
-            <button id="btn-edit-end" class="btn-secondary btn-sm">Tùy chỉnh quà ✏️</button>
+            <button id="btn-edit-end" class="btn-secondary btn-sm">Tạo / Sửa quà ✏️</button>
           </div>
         </div>
       </section>
@@ -201,8 +201,18 @@
           </div>
         </div>
       </div>
+      <!-- Share Result Banner (shown after saving to Cloud) -->
+      <div id="share-result-box" class="share-result-box hidden">
+        <div class="share-result-title">🎉 Đã lưu lên Cloud! Gửi link này cho người nhận nhé:</div>
+        <div class="share-link-row">
+          <input type="text" id="share-link-input" class="text-input share-link-input" readonly />
+          <button id="btn-copy-link" class="btn-primary btn-sm" type="button">📋 Copy</button>
+        </div>
+        <a id="share-open-link" class="share-open-link" href="#" target="_blank" rel="noopener">🔗 Mở link xem thử</a>
+      </div>
       <div class="modal-footer">
-        <button id="btn-save-custom" class="btn-primary">Lưu & Áp dụng</button>
+        <button id="btn-save-custom" class="btn-secondary btn-sm" type="button">Lưu nháp</button>
+        <button id="btn-publish-cloud" class="btn-primary btn-sm" type="button">☁️ Tạo link tặng 🎁</button>
       </div>
     </div>
   </div>

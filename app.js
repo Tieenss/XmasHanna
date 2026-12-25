@@ -5,6 +5,7 @@
 
   let cfg = Config.load();
   let currentScene = 'intro';
+  let isSharedView = false;
   let sleighAnimId = null;
   let roofAnimId = null;
   let letterHeartInterval = null;
@@ -90,8 +91,9 @@
       snowActive = outdoor;
       snowCanvas.classList.toggle('hidden', !outdoor);
 
-      // Show/hide customize button only on intro & letter so gameplay stays clean
-      $('btn-customize').classList.toggle('hidden', name !== 'intro' && name !== 'letter');
+      // Show/hide customize button only on intro & letter (and hide on intro when viewing a shared gift link)
+      const hideEdit = (name !== 'intro' && name !== 'letter') || (isSharedView && name === 'intro');
+      $('btn-customize').classList.toggle('hidden', hideEdit);
 
       if (name === 'intro') {
         hudBadge.classList.add('hidden');
@@ -1094,6 +1096,7 @@
     $('edit-letter-sign').value = draftCfg.letterSignature;
     $('edit-intro-title').value = draftCfg.introTitle;
     $('edit-intro-sub').value = draftCfg.introSubtitle;
+    $('share-result-box').classList.add('hidden');
     modal.classList.remove('hidden');
   }
 
@@ -1150,13 +1153,16 @@
   $('btn-edit-end').addEventListener('click', openCustomizeModal);
   $('btn-close-modal').addEventListener('click', () => modal.classList.add('hidden'));
 
-  $('btn-save-custom').addEventListener('click', () => {
+  function syncDraftFields() {
     draftCfg.letterTitle = $('edit-letter-title').value.trim() || 'Gửi em, mùa Noel này';
     draftCfg.letterBody = $('edit-letter-body').value;
     draftCfg.letterSignature = $('edit-letter-sign').value;
     draftCfg.introTitle = $('edit-intro-title').value.trim() || 'Ối, ảnh của em\nbay mất rồi!';
     draftCfg.introSubtitle = $('edit-intro-sub').value.trim();
+  }
 
+  $('btn-save-custom').addEventListener('click', () => {
+    syncDraftFields();
     if (Config.save(draftCfg)) {
       cfg = draftCfg;
       modal.classList.add('hidden');
@@ -1164,6 +1170,88 @@
       if (currentScene === 'intro') renderIntro();
       if (currentScene === 'letter') startLetterStage();
     }
+  });
+
+  $('btn-publish-cloud').addEventListener('click', async () => {
+    const btn = $('btn-publish-cloud');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang tải lên Cloud...';
+    $('share-result-box').classList.add('hidden');
+
+    try {
+      syncDraftFields();
+
+      // Upload any base64 photos (uploaded from user device) to Vercel Blob in parallel
+      const uploadedPhotos = await Promise.all(
+        draftCfg.photos.map(async (p, idx) => {
+          if (typeof p.image === 'string' && p.image.startsWith('data:image/') && !p.image.startsWith('data:image/svg+xml')) {
+            const upRes = await fetch('/api/upload-image', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ dataUrl: p.image, index: idx })
+            });
+            const upData = await upRes.json();
+            if (!upRes.ok || !upData.url) {
+              throw new Error(upData.error || `Không tải được ảnh #${idx + 1}`);
+            }
+            return { image: upData.url, caption: p.caption };
+          }
+          return { image: p.image, caption: p.caption };
+        })
+      );
+
+      const finalPayload = {
+        introTitle: draftCfg.introTitle,
+        introSubtitle: draftCfg.introSubtitle,
+        photos: uploadedPhotos,
+        letterTitle: draftCfg.letterTitle,
+        letterBody: draftCfg.letterBody,
+        letterSignature: draftCfg.letterSignature
+      };
+
+      const saveRes = await fetch('/api/gift', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(finalPayload)
+      });
+      const saveData = await saveRes.json();
+      if (!saveRes.ok || !saveData.id) {
+        throw new Error(saveData.error || 'Không thể tạo link tặng trên Cloud');
+      }
+
+      // Update local state & localStorage with cloud URLs
+      draftCfg = finalPayload;
+      cfg = finalPayload;
+      Config.save(cfg);
+      if (currentScene === 'intro') renderIntro();
+      if (currentScene === 'letter') startLetterStage();
+
+      const shareUrl = `${window.location.origin}/?gift=${encodeURIComponent(saveData.id)}`;
+      $('share-link-input').value = shareUrl;
+      $('share-open-link').href = shareUrl;
+      $('share-result-box').classList.remove('hidden');
+      Audio.celebrate();
+    } catch (err) {
+      alert(`Chưa lưu được lên Cloud: ${err.message || err}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  });
+
+  $('btn-copy-link').addEventListener('click', async () => {
+    const input = $('share-link-input');
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand('copy');
+    }
+    const btn = $('btn-copy-link');
+    btn.textContent = '✅ Đã copy!';
+    Audio.pickup();
+    setTimeout(() => (btn.textContent = '📋 Copy'), 1800);
   });
 
   $('btn-export-json').addEventListener('click', () => {
@@ -1272,9 +1360,49 @@
     return escapeHtml(str).replace(/"/g, '&quot;');
   }
 
+  function showToast(msg, duration = 2600) {
+    const old = document.querySelector('.cloud-toast');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'cloud-toast';
+    el.textContent = msg;
+    $('game-shell').appendChild(el);
+    if (duration > 0) setTimeout(() => el.remove(), duration);
+    return el;
+  }
+
   // ==================== BOOT ====================
-  initSnow();
-  window.addEventListener('resize', initSnow);
-  loopSnow();
-  showScene('intro');
+  async function boot() {
+    initSnow();
+    window.addEventListener('resize', initSnow);
+    loopSnow();
+
+    const params = new URLSearchParams(window.location.search);
+    const giftId = params.get('gift');
+    if (giftId) {
+      isSharedView = true;
+      showScene('intro');
+      const loadingToast = showToast('🎁 Đang mở hộp quà Giáng Sinh...', 0);
+      try {
+        const res = await fetch(`/api/gift?id=${encodeURIComponent(giftId)}`);
+        if (!res.ok) throw new Error('Không tìm thấy hộp quà');
+        const cloudData = await res.json();
+        if (cloudData && Array.isArray(cloudData.photos) && cloudData.photos.length === 8) {
+          cfg = cloudData;
+          renderIntro();
+          loadingToast.remove();
+          showToast('✨ Đã mở hộp quà dành riêng cho bạn!', 2200);
+        } else {
+          loadingToast.remove();
+        }
+      } catch {
+        loadingToast.remove();
+        showToast('⚠️ Không tìm thấy hộp quà này, đang dùng bản mẫu', 3000);
+      }
+    } else {
+      showScene('intro');
+    }
+  }
+
+  boot();
 })();

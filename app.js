@@ -1210,6 +1210,62 @@
   // ==================== CUSTOMIZE MODAL ====================
   const modal = $('custom-modal');
   let draftCfg = null;
+  let activePasteTarget = { type: 'photo', idx: 0 }; // { type: 'photo', idx } | { type: 'stamp' }
+
+  function setActivePasteTarget(target) {
+    activePasteTarget = target;
+    document.querySelectorAll('.photo-editor-item').forEach((el, i) => {
+      el.classList.toggle('paste-target', target.type === 'photo' && target.idx === i);
+    });
+    const stampBox = document.querySelector('.stamp-editor-box');
+    if (stampBox) {
+      stampBox.classList.toggle('paste-target', target.type === 'stamp');
+    }
+  }
+
+  function applyImageFilesToSlot(files, startIdx) {
+    const imgFiles = Array.from(files || []).filter((f) => f && f.type && f.type.startsWith('image/'));
+    if (!imgFiles.length) return;
+    imgFiles.forEach((file, offset) => {
+      const targetIdx = startIdx + offset;
+      if (targetIdx >= draftCfg.photos.length) return;
+      compressImageFile(file, 540, 0.82).then((dataUrl) => {
+        draftCfg.photos[targetIdx].image = dataUrl;
+        const thumb = document.querySelector(`.photo-editor-item[data-slot="${targetIdx}"] .photo-thumb`);
+        if (thumb) thumb.src = dataUrl;
+        Audio.pickup();
+      });
+    });
+  }
+
+  function applyImageFileToStamp(file) {
+    if (!file || !file.type || !file.type.startsWith('image/')) return;
+    compressImageFile(file, 540, 0.84).then((dataUrl) => {
+      draftCfg.letterStamp = dataUrl;
+      updateStampEditorPreview();
+      Audio.pickup();
+    });
+  }
+
+  function bindDropZone(el, onDropFiles, onSelect) {
+    el.addEventListener('click', () => onSelect());
+    el.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      el.classList.add('drag-over');
+    });
+    el.addEventListener('dragleave', (e) => {
+      if (!el.contains(e.relatedTarget)) el.classList.remove('drag-over');
+    });
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.classList.remove('drag-over');
+      onSelect();
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        onDropFiles(e.dataTransfer.files);
+      }
+    });
+  }
 
   function updateStampEditorPreview() {
     const thumb = $('edit-stamp-preview');
@@ -1293,11 +1349,12 @@
     draftCfg.photos.forEach((p, idx) => {
       const item = document.createElement('div');
       item.className = 'photo-editor-item';
+      item.dataset.slot = idx;
       item.innerHTML = `
-        <img class="photo-thumb" src="${p.image}" alt="Ảnh ${idx + 1}" />
+        <img class="photo-thumb" src="${p.image}" alt="Ảnh ${idx + 1}" title="Kéo thả ảnh vào đây hoặc bấm chọn rồi Ctrl+V" />
         <div class="photo-editor-fields">
           <div class="photo-editor-top">
-            <span>Tấm ảnh #${idx + 1}</span>
+            <span>Tấm ảnh #${idx + 1}<span class="paste-hint-tag">• Kéo thả / Ctrl+V</span></span>
             <label class="upload-mini-btn">
               📷 Chọn ảnh
               <input type="file" accept="image/*" hidden data-idx="${idx}" />
@@ -1309,22 +1366,60 @@
       list.appendChild(item);
 
       const fileInput = item.querySelector('input[type="file"]');
-      const thumb = item.querySelector('.photo-thumb');
       fileInput.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        compressImageFile(file, 540, 0.82).then((dataUrl) => {
-          draftCfg.photos[idx].image = dataUrl;
-          thumb.src = dataUrl;
-        });
+        if (e.target.files && e.target.files.length) {
+          applyImageFilesToSlot(e.target.files, idx);
+        }
       });
 
       const capInput = item.querySelector(`input[data-cap-idx="${idx}"]`);
+      capInput.addEventListener('focus', () => setActivePasteTarget({ type: 'photo', idx }));
       capInput.addEventListener('input', (e) => {
         draftCfg.photos[idx].caption = e.target.value;
       });
+
+      bindDropZone(
+        item,
+        (files) => applyImageFilesToSlot(files, idx),
+        () => setActivePasteTarget({ type: 'photo', idx })
+      );
     });
+    setActivePasteTarget({ type: 'photo', idx: 0 });
   }
+
+  // Bind drag & drop + click-to-paste on stamp editor box
+  const stampBoxEl = document.querySelector('.stamp-editor-box');
+  if (stampBoxEl) {
+    bindDropZone(
+      stampBoxEl,
+      (files) => applyImageFileToStamp(files[0]),
+      () => setActivePasteTarget({ type: 'stamp' })
+    );
+  }
+
+  // Global paste handler when Customize modal is open
+  window.addEventListener('paste', (e) => {
+    if (modal.classList.contains('hidden') || !draftCfg) return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+
+    const imageFiles = [];
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) imageFiles.push(f);
+      }
+    }
+    if (!imageFiles.length) return; // Allow normal text paste into inputs!
+
+    e.preventDefault();
+    const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;
+    if (activeTab === 'tab-letter' || activePasteTarget.type === 'stamp') {
+      applyImageFileToStamp(imageFiles[0]);
+    } else {
+      applyImageFilesToSlot(imageFiles, activePasteTarget.idx || 0);
+    }
+  });
 
   // Modal tabs
   document.querySelectorAll('.tab-btn').forEach((btn) => {

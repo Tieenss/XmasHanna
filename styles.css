@@ -1290,6 +1290,28 @@ html, body {
   border: 2px solid var(--ink);
   border-radius: 12px;
   padding: 8px;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.photo-editor-item.paste-target,
+.stamp-editor-box.paste-target {
+  background: #fffbeb;
+  box-shadow: 0 0 0 2.5px #f8d882;
+}
+
+.photo-editor-item.drag-over,
+.stamp-editor-box.drag-over {
+  background: #fef3c7;
+  border-style: dashed;
+  border-color: #c94f4f;
+  box-shadow: 0 0 0 3px rgba(248, 216, 130, 0.7);
+}
+
+.paste-hint-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8c6b63;
+  margin-left: 6px;
 }
 
 .photo-thumb {

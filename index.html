@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ối, ảnh của em bay mất rồi! 🎄</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stage-outer">
+    <div id="game-shell" class="game-shell">
+      <!-- Top utility bar (subtle sound & customize icons) -->
+      <div class="top-controls">
+        <div id="hud-badge" class="hud-badge hidden">Ảnh 0/8</div>
+        <div class="top-right-btns">
+          <button id="btn-sound" class="icon-btn" title="Bật/tắt âm thanh" aria-label="Bật tắt âm thanh">🔊</button>
+          <button id="btn-customize" class="icon-btn" title="Tùy chỉnh ảnh & lời chúc" aria-label="Tùy chỉnh">✏️</button>
+        </div>
+      </div>
+
+      <!-- Global snow canvas for outdoor stages -->
+      <canvas id="snow-canvas" class="snow-canvas"></canvas>
+
+      <!-- STAGE 0: INTRO -->
+      <section id="scene-intro" class="scene scene-night active">
+        <div class="intro-header">
+          <h1 id="intro-title" class="intro-title">Ối, ảnh của em<br />bay mất rồi!</h1>
+          <div id="intro-subtitle" class="story-card intro-subtitle">
+            Ông già Noel lỡ tay làm rơi hết. Em lái xe tuần lộc nhặt lại giùm ổng nha.
+          </div>
+        </div>
+        <div id="intro-sleigh" class="intro-sleigh-float"></div>
+        <div id="intro-house-wrap" class="house-wrap"></div>
+        <div class="intro-cta-wrap">
+          <button id="btn-start" class="btn-primary">Đi nhặt thôi!</button>
+        </div>
+      </section>
+
+      <!-- STAGE 1: SLEIGH PHOTO COLLECTING -->
+      <section id="scene-sleigh" class="scene scene-night">
+        <canvas id="sleigh-canvas" class="game-canvas"></canvas>
+        <div class="bottom-ui">
+          <div id="sleigh-caption" class="story-card caption-box">
+            Kéo lên xuống để lái, né mấy đám mây cáu nha
+          </div>
+          <div class="control-row">
+            <button id="btn-up" class="circle-btn" aria-label="Lên">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <button id="btn-down" class="circle-btn" aria-label="Xuống">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 2 & 3: PARACHUTE LANDING + ROOF CAT + CHIMNEY -->
+      <section id="scene-roof" class="scene scene-night">
+        <div id="roof-moon" class="roof-moon"></div>
+        <div id="roof-sleigh-pass" class="roof-sleigh-pass hidden"></div>
+        <div id="roof-parachute" class="roof-parachute hidden"></div>
+        <div id="roof-santa" class="roof-santa hidden"></div>
+        <div id="roof-house-wrap" class="house-wrap"></div>
+        <!-- Interactive cat hotspot on the roof -->
+        <div id="cat-hotspot" class="cat-hotspot hidden" role="button" tabindex="0" aria-label="Vuốt mèo dậy">
+          <div id="cat-sprite" class="cat-sprite"></div>
+          <div id="cat-hearts" class="cat-hearts"></div>
+        </div>
+
+        <div class="bottom-ui">
+          <div id="roof-caption" class="story-card caption-box">
+            Đủ rồi! Giờ xuống mái nhà thôi
+          </div>
+          <div id="roof-controls" class="control-row">
+            <button id="btn-left" class="circle-btn" aria-label="Trái">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button id="btn-right" class="circle-btn" aria-label="Phải">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRANSITION CURTAIN -->
+      <div id="transition-curtain" class="transition-curtain"></div>
+
+      <!-- STAGE 4: CHIMNEY SOOT SCRATCH-OFF GALLERY -->
+      <section id="scene-chimney" class="scene scene-chimney">
+        <div id="chimney-scroll" class="chimney-scroll">
+          <div class="chimney-top-sky">
+            <div id="chimney-top-santa" class="chimney-top-santa"></div>
+          </div>
+          <div class="chimney-intro-card story-card">
+            <h2>Ảnh dính bồ hóng hết rồi</h2>
+            <p>Lấy ngón tay chùi từng tấm xem ai xinh dữ vậy</p>
+          </div>
+          <div id="chimney-rope" class="chimney-rope">
+            <div id="rope-santa" class="rope-santa"></div>
+          </div>
+          <div id="chimney-gallery" class="chimney-gallery"></div>
+          <div class="chimney-bottom-spacer"></div>
+        </div>
+        <div class="chimney-footer">
+          <button id="btn-descend" class="btn-secondary">Tụt xuống tiếp</button>
+        </div>
+      </section>
+
+      <!-- STAGE 5: LIVING ROOM — TREE & GIFT BOX -->
+      <section id="scene-room" class="scene scene-room">
+        <div class="room-prompt-wrap">
+          <div id="room-caption" class="story-card room-caption">
+            Cây thông chưa sáng, chạm vào mấy quả châu đi em
+          </div>
+        </div>
+        <div id="room-stage" class="room-stage">
+          <div id="room-bg-svg" class="room-bg-svg"></div>
+          <div id="room-santa" class="room-santa"></div>
+          <div id="room-tree-wrap" class="room-tree-wrap"></div>
+          <div id="gift-box-wrap" class="gift-box-wrap hidden" role="button" tabindex="0" aria-label="Mở hộp quà"></div>
+          <div id="room-hearts" class="room-hearts"></div>
+        </div>
+      </section>
+
+      <!-- STAGE 6: LOVE LETTER -->
+      <section id="scene-letter" class="scene scene-letter">
+        <div class="letter-backdrop"></div>
+        <div id="letter-hearts" class="letter-hearts"></div>
+        <div class="letter-container">
+          <div id="letter-buddies" class="letter-buddies"></div>
+          <div class="letter-paper">
+            <h2 id="letter-title" class="letter-title">Gửi em, mùa Noel này</h2>
+            <div id="letter-body" class="letter-body"></div>
+            <div id="letter-signature" class="letter-signature"></div>
+          </div>
+          <div class="letter-actions">
+            <button id="btn-replay" class="btn-primary btn-sm">Chơi lại từ đầu 🎄</button>
+            <button id="btn-edit-end" class="btn-secondary btn-sm">Tùy chỉnh quà ✏️</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- CUSTOMIZATION MODAL -->
+  <div id="custom-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">✏️ Tùy chỉnh quà Giáng Sinh</h3>
+        <button id="btn-close-modal" class="modal-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="tab-btn active" data-tab="tab-photos">8 Tấm ảnh</button>
+        <button class="tab-btn" data-tab="tab-letter">Lá thư</button>
+        <button class="tab-btn" data-tab="tab-intro">Mở đầu & Lưu</button>
+      </div>
+      <div class="modal-body">
+        <!-- Tab 1: Photos -->
+        <div id="tab-photos" class="tab-panel active">
+          <p class="hint-text">Tải ảnh từ máy (tự động thu gọn nhẹ) và sửa chú thích cho từng tấm kỷ niệm:</p>
+          <div id="photo-editor-list" class="photo-editor-list"></div>
+        </div>
+        <!-- Tab 2: Letter -->
+        <div id="tab-letter" class="tab-panel">
+          <label class="field-label">
+            Tiêu đề thư
+            <input type="text" id="edit-letter-title" class="text-input" />
+          </label>
+          <label class="field-label">
+            Nội dung lá thư (mỗi đoạn xuống dòng)
+            <textarea id="edit-letter-body" class="textarea-input" rows="7"></textarea>
+          </label>
+          <label class="field-label">
+            Chữ ký cuối thư
+            <textarea id="edit-letter-sign" class="textarea-input" rows="2" placeholder="Thương em,&#10;..."></textarea>
+          </label>
+        </div>
+        <!-- Tab 3: Intro & Backup -->
+        <div id="tab-intro" class="tab-panel">
+          <label class="field-label">
+            Tiêu đề mở đầu
+            <input type="text" id="edit-intro-title" class="text-input" />
+          </label>
+          <label class="field-label">
+            Lời dẫn mở đầu
+            <textarea id="edit-intro-sub" class="textarea-input" rows="3"></textarea>
+          </label>
+          <div class="backup-box">
+            <p class="hint-text">Xuất file cấu hình để sao lưu hoặc gửi cho bạn bè mở lại đúng bộ ảnh & thư này:</p>
+            <div class="backup-btns">
+              <button id="btn-export-json" class="btn-secondary btn-sm" type="button">⬇️ Xuất file JSON</button>
+              <label class="btn-secondary btn-sm file-btn">
+                ⬆️ Nhập file JSON
+                <input type="file" id="input-import-json" accept="application/json" hidden />
+              </label>
+            </div>
+            <button id="btn-reset-default" class="btn-danger-link" type="button">Khôi phục dữ liệu mẫu ban đầu</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-custom" class="btn-primary">Lưu & Áp dụng</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="art.js"></script>
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

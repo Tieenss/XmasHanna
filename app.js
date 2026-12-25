@@ -1,0 +1,1280 @@
+(function () {
+  const Art = window.XmasArt;
+  const Config = window.XmasConfig;
+  const Audio = window.XmasAudio;
+
+  let cfg = Config.load();
+  let currentScene = 'intro';
+  let sleighAnimId = null;
+  let roofAnimId = null;
+  let letterHeartInterval = null;
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+  const scenes = {
+    intro: $('scene-intro'),
+    sleigh: $('scene-sleigh'),
+    roof: $('scene-roof'),
+    chimney: $('scene-chimney'),
+    room: $('scene-room'),
+    letter: $('scene-letter')
+  };
+  const hudBadge = $('hud-badge');
+  const snowCanvas = $('snow-canvas');
+  const curtain = $('transition-curtain');
+
+  // ==================== SNOW BACKGROUND ====================
+  const snowCtx = snowCanvas.getContext('2d');
+  let snowflakes = [];
+  let snowActive = true;
+
+  function initSnow() {
+    const w = snowCanvas.clientWidth || 430;
+    const h = snowCanvas.clientHeight || 800;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snowCanvas.width = Math.ceil(w * dpr);
+    snowCanvas.height = Math.ceil(h * dpr);
+    snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    snowflakes = Array.from({ length: 58 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: 1.4 + Math.random() * 2.6,
+      vx: -0.25 + Math.random() * 0.5,
+      vy: 0.45 + Math.random() * 0.9,
+      alpha: 0.45 + Math.random() * 0.55,
+      isStar: Math.random() < 0.12
+    }));
+  }
+
+  function loopSnow() {
+    if (snowActive) {
+      const w = snowCanvas.clientWidth || 430;
+      const h = snowCanvas.clientHeight || 800;
+      snowCtx.clearRect(0, 0, w + 20, h + 20);
+      for (const f of snowflakes) {
+        f.x += f.vx;
+        f.y += f.vy;
+        if (f.y > h + 6) {
+          f.y = -6;
+          f.x = Math.random() * w;
+        }
+        if (f.x < -6) f.x = w + 6;
+        if (f.x > w + 6) f.x = -6;
+
+        if (f.isStar) {
+          snowCtx.fillStyle = `rgba(255, 240, 170, ${f.alpha})`;
+          snowCtx.fillRect(f.x - 1, f.y - 4, 2, 8);
+          snowCtx.fillRect(f.x - 4, f.y - 1, 8, 2);
+        } else {
+          snowCtx.beginPath();
+          snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          snowCtx.fillStyle = `rgba(255, 253, 245, ${f.alpha})`;
+          snowCtx.fill();
+        }
+      }
+    }
+    requestAnimationFrame(loopSnow);
+  }
+
+  // ==================== SCENE SWITCHING ====================
+  function showScene(name, useCurtain = false) {
+    const doSwitch = () => {
+      stopLoops();
+      currentScene = name;
+      Object.entries(scenes).forEach(([k, el]) => {
+        el.classList.toggle('active', k === name);
+      });
+
+      const outdoor = name === 'intro' || name === 'sleigh' || name === 'roof';
+      snowActive = outdoor;
+      snowCanvas.classList.toggle('hidden', !outdoor);
+
+      // Show/hide customize button only on intro & letter so gameplay stays clean
+      $('btn-customize').classList.toggle('hidden', name !== 'intro' && name !== 'letter');
+
+      if (name === 'intro') {
+        hudBadge.classList.add('hidden');
+        renderIntro();
+      } else if (name === 'sleigh') {
+        hudBadge.classList.remove('hidden');
+        startSleighGame();
+      } else if (name === 'roof') {
+        hudBadge.classList.add('hidden');
+        startRoofStage();
+      } else if (name === 'chimney') {
+        hudBadge.classList.remove('hidden');
+        startChimneyStage();
+      } else if (name === 'room') {
+        hudBadge.classList.add('hidden');
+        startRoomStage();
+      } else if (name === 'letter') {
+        hudBadge.classList.add('hidden');
+        startLetterStage();
+      }
+    };
+
+    if (useCurtain) {
+      curtain.classList.add('show');
+      setTimeout(() => {
+        doSwitch();
+        setTimeout(() => curtain.classList.remove('show'), 180);
+      }, 420);
+    } else {
+      doSwitch();
+    }
+  }
+
+  function stopLoops() {
+    if (sleighAnimId) {
+      cancelAnimationFrame(sleighAnimId);
+      sleighAnimId = null;
+    }
+    if (roofAnimId) {
+      cancelAnimationFrame(roofAnimId);
+      roofAnimId = null;
+    }
+    if (letterHeartInterval) {
+      clearInterval(letterHeartInterval);
+      letterHeartInterval = null;
+    }
+  }
+
+  function updateHud(text) {
+    hudBadge.textContent = text;
+    hudBadge.classList.remove('pop');
+    void hudBadge.offsetWidth;
+    hudBadge.classList.add('pop');
+  }
+
+  // ==================== STAGE 0: INTRO ====================
+  function renderIntro() {
+    $('intro-title').innerHTML = escapeHtml(cfg.introTitle).replace(/\n/g, '<br />');
+    $('intro-subtitle').textContent = cfg.introSubtitle;
+    $('intro-sleigh').innerHTML = Art.sleighSvg();
+    $('intro-house-wrap').innerHTML = Art.houseSvg({ showMatArrow: true, showRoofCat: true });
+  }
+
+  $('btn-start').addEventListener('click', () => {
+    Audio.click();
+    showScene('sleigh');
+  });
+
+  // ==================== STAGE 1: SLEIGH GAME ====================
+  let sleighImg = new Image();
+  sleighImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Art.sleighSvg());
+
+  let sleighKeys = { up: false, down: false };
+  let sleighPointerY = null;
+
+  function startSleighGame() {
+    const canvas = $('sleigh-canvas');
+    const ctx = canvas.getContext('2d');
+    const rect = $('game-shell').getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = rect.width;
+    const H = rect.height;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const captionEl = $('sleigh-caption');
+    captionEl.textContent = 'Kéo lên xuống để lái, né mấy đám mây cáu nha';
+    updateHud('Ảnh 0/8');
+
+    const player = {
+      x: 16,
+      y: H * 0.42,
+      w: 164,
+      h: 72,
+      vy: 0,
+      hurtTimer: 0
+    };
+
+    let collected = 0;
+    let finishing = false;
+    let finishTimer = 0;
+    let spawnPhotoTimer = 50;
+    let spawnCloudTimer = 75;
+    let frame = 0;
+
+    const photos = [];
+    const clouds = [];
+    const bgClouds = Array.from({ length: 5 }, (_, i) => ({
+      x: (W / 4) * i + Math.random() * 60,
+      y: 90 + Math.random() * (H - 280),
+      scale: 0.7 + Math.random() * 0.5,
+      speed: 0.45 + Math.random() * 0.45
+    }));
+    const particles = [];
+
+    // Pointer drag controls
+    const onDown = (e) => {
+      const r = canvas.getBoundingClientRect();
+      sleighPointerY = e.clientY - r.top;
+    };
+    const onMove = (e) => {
+      if (sleighPointerY === null && e.buttons === 0) return;
+      const r = canvas.getBoundingClientRect();
+      sleighPointerY = e.clientY - r.top;
+    };
+    const onUp = () => {
+      sleighPointerY = null;
+    };
+
+    canvas.onpointerdown = onDown;
+    canvas.onpointermove = onMove;
+    window.addEventListener('pointerup', onUp);
+
+    function setProgressCaption(n) {
+      if (n >= 8) captionEl.textContent = 'Đủ rồi! Giờ xuống mái nhà thôi';
+      else if (n === 7) captionEl.textContent = 'Một tấm nữa thôi!';
+      else if (n >= 4) captionEl.textContent = 'Nửa đường rồi, giỏi ghê';
+      else if (n >= 1) captionEl.textContent = 'Đúng rồi đó, nhặt đủ 8 tấm nha';
+    }
+
+    function spawnHeartBurst(x, y, color = '#e56b6f') {
+      for (let i = 0; i < 7; i++) {
+        particles.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 3.2,
+          vy: -1.5 - Math.random() * 2.2,
+          life: 36 + Math.random() * 14,
+          color,
+          size: 7 + Math.random() * 6
+        });
+      }
+    }
+
+    function drawPolaroidItem(p) {
+      ctx.save();
+      ctx.translate(p.x, p.y + Math.sin(frame * 0.08 + p.phase) * 5);
+      ctx.rotate(Math.sin(frame * 0.05 + p.phase) * 0.09);
+
+      // Glow
+      ctx.fillStyle = 'rgba(255, 245, 200, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Card
+      ctx.fillStyle = '#fbf7ee';
+      ctx.strokeStyle = '#3b2e2a';
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, -18, -21, 36, 42, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner picture box
+      ctx.fillStyle = p.tint;
+      ctx.fillRect(-13, -15, 26, 23);
+      ctx.strokeRect(-13, -15, 26, 23);
+
+      // Cute heart inside
+      ctx.fillStyle = '#e56b6f';
+      drawHeart(ctx, 0, -5, 6);
+      ctx.restore();
+    }
+
+    function drawGrumpyCloud(c) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      // Cloud puff
+      ctx.fillStyle = '#a4b2be';
+      ctx.strokeStyle = '#3b2e2a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-20, 6, 16, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(-4, -8, 19, Math.PI, Math.PI * 2);
+      ctx.arc(18, 2, 16, Math.PI * 1.3, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Grumpy brows
+      ctx.beginPath();
+      ctx.moveTo(-12, -2);
+      ctx.lineTo(-4, 2);
+      ctx.moveTo(12, -2);
+      ctx.lineTo(4, 2);
+      ctx.stroke();
+
+      // Eyes
+      ctx.fillStyle = '#3b2e2a';
+      ctx.beginPath();
+      ctx.arc(-7, 5, 2.1, 0, Math.PI * 2);
+      ctx.arc(7, 5, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blush
+      ctx.fillStyle = '#e59a9a';
+      ctx.beginPath();
+      ctx.ellipse(-14, 9, 3.2, 1.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, 9, 3.2, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Frown
+      ctx.beginPath();
+      ctx.arc(0, 14, 4.5, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function tick() {
+      if (currentScene !== 'sleigh') {
+        window.removeEventListener('pointerup', onUp);
+        return;
+      }
+      frame++;
+      ctx.clearRect(0, 0, W, H);
+
+      // Soft decorative background clouds
+      for (const bc of bgClouds) {
+        bc.x -= bc.speed;
+        if (bc.x < -90) {
+          bc.x = W + 80;
+          bc.y = 85 + Math.random() * (H - 270);
+        }
+        ctx.save();
+        ctx.translate(bc.x, bc.y);
+        ctx.scale(bc.scale, bc.scale);
+        ctx.fillStyle = 'rgba(130, 166, 194, 0.35)';
+        ctx.beginPath();
+        ctx.arc(-18, 6, 18, 0, Math.PI * 2);
+        ctx.arc(2, -4, 22, 0, Math.PI * 2);
+        ctx.arc(22, 6, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Player movement
+      const minY = 66;
+      const maxY = H - 225;
+      if (!finishing) {
+        if (sleighPointerY !== null) {
+          const target = Math.max(minY, Math.min(maxY, sleighPointerY - player.h / 2));
+          player.y += (target - player.y) * 0.2;
+        } else {
+          if (sleighKeys.up) player.y -= 5.4;
+          if (sleighKeys.down) player.y += 5.4;
+          player.y = Math.max(minY, Math.min(maxY, player.y));
+        }
+      } else {
+        finishTimer++;
+        player.y -= 1.2;
+        player.x += 2.2;
+        if (finishTimer > 62) {
+          window.removeEventListener('pointerup', onUp);
+          showScene('roof');
+          return;
+        }
+      }
+
+      if (player.hurtTimer > 0) player.hurtTimer--;
+
+      // Spawn photos & clouds
+      if (!finishing) {
+        spawnPhotoTimer--;
+        if (spawnPhotoTimer <= 0 && photos.length < 3) {
+          const tints = ['#fde8d8', '#e5f2e8', '#e3eff8', '#fce4ec'];
+          photos.push({
+            x: W + 30,
+            y: minY + 30 + Math.random() * (maxY - minY - 40),
+            speed: 2.55 + Math.random() * 0.65,
+            phase: Math.random() * Math.PI * 2,
+            tint: tints[Math.floor(Math.random() * tints.length)]
+          });
+          spawnPhotoTimer = 78 + Math.floor(Math.random() * 28);
+        }
+
+        spawnCloudTimer--;
+        if (spawnCloudTimer <= 0 && clouds.length < 3) {
+          clouds.push({
+            x: W + 45,
+            y: minY + 35 + Math.random() * (maxY - minY - 40),
+            speed: 2.2 + Math.random() * 0.9,
+            hit: false
+          });
+          spawnCloudTimer = 85 + Math.floor(Math.random() * 45);
+        }
+      }
+
+      // Update & draw photos
+      const hitCx = player.x + player.w * 0.65;
+      const hitCy = player.y + player.h * 0.52;
+
+      for (let i = photos.length - 1; i >= 0; i--) {
+        const p = photos[i];
+        p.x -= p.speed;
+        drawPolaroidItem(p);
+
+        const dx = p.x - hitCx;
+        const dy = p.y - hitCy;
+        if (!finishing && Math.hypot(dx, dy) < 58) {
+          photos.splice(i, 1);
+          collected++;
+          Audio.pickup();
+          spawnHeartBurst(p.x, p.y, '#e56b6f');
+          updateHud(`Ảnh ${collected}/8`);
+          setProgressCaption(collected);
+          if (collected >= 8) {
+            finishing = true;
+            Audio.land();
+          }
+          continue;
+        }
+        if (p.x < -40) photos.splice(i, 1);
+      }
+
+      // Update & draw grumpy clouds
+      for (let i = clouds.length - 1; i >= 0; i--) {
+        const c = clouds[i];
+        c.x -= c.speed;
+        drawGrumpyCloud(c);
+
+        const dx = c.x - (player.x + player.w * 0.55);
+        const dy = c.y - hitCy;
+        if (!finishing && !c.hit && player.hurtTimer === 0 && Math.hypot(dx, dy) < 46) {
+          c.hit = true;
+          player.hurtTimer = 38;
+          Audio.bump();
+          captionEl.textContent = 'Á! Đụng mây cáu rồi, né né ra nha';
+          setTimeout(() => {
+            if (currentScene === 'sleigh' && !finishing) setProgressCaption(collected);
+          }, 1200);
+        }
+        if (c.x < -60) clouds.splice(i, 1);
+      }
+
+      // Draw Santa Sleigh
+      ctx.save();
+      const bob = Math.sin(frame * 0.14) * 3;
+      const shakeX = player.hurtTimer > 0 ? Math.sin(frame * 1.4) * 5 : 0;
+      if (player.hurtTimer > 0 && Math.floor(player.hurtTimer / 4) % 2 === 0) {
+        ctx.globalAlpha = 0.65;
+      }
+      if (sleighImg.complete) {
+        ctx.drawImage(sleighImg, player.x + shakeX, player.y + bob, player.w, player.h);
+      }
+      ctx.restore();
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life--;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / 45);
+        ctx.fillStyle = pt.color;
+        drawHeart(ctx, pt.x, pt.y, pt.size * 0.5);
+        ctx.restore();
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      sleighAnimId = requestAnimationFrame(tick);
+    }
+
+    sleighAnimId = requestAnimationFrame(tick);
+  }
+
+  // Hold button helper for Up/Down/Left/Right
+  function bindHoldButton(btnId, onChange) {
+    const btn = $(btnId);
+    const down = (e) => {
+      e.preventDefault();
+      btn.classList.add('pressed');
+      onChange(true);
+    };
+    const up = () => {
+      btn.classList.remove('pressed');
+      onChange(false);
+    };
+    btn.addEventListener('pointerdown', down);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+
+  let roofKeys = { left: false, right: false };
+  bindHoldButton('btn-up', (v) => (sleighKeys.up = v));
+  bindHoldButton('btn-down', (v) => (sleighKeys.down = v));
+  bindHoldButton('btn-left', (v) => (roofKeys.left = v));
+  bindHoldButton('btn-right', (v) => (roofKeys.right = v));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') sleighKeys.up = true;
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') sleighKeys.down = true;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') roofKeys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') roofKeys.right = true;
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') sleighKeys.up = false;
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') sleighKeys.down = false;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') roofKeys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') roofKeys.right = false;
+  });
+
+  // ==================== STAGE 2 & 3: PARACHUTE + CAT + CHIMNEY ====================
+  function startRoofStage() {
+    $('roof-moon').innerHTML = Art.moonSvg();
+    $('roof-house-wrap').innerHTML = Art.houseSvg({ showMatArrow: true, showRoofCat: false });
+    $('roof-sleigh-pass').innerHTML = Art.sleighSvg();
+    $('roof-parachute').innerHTML = Art.parachuteSantaSvg();
+    $('roof-santa').innerHTML = Art.santaWalkSvg(false);
+    $('cat-sprite').innerHTML = Art.catSvg(false);
+
+    const captionEl = $('roof-caption');
+    const controlsEl = $('roof-controls');
+    const sleighPass = $('roof-sleigh-pass');
+    const parachuteEl = $('roof-parachute');
+    const santaEl = $('roof-santa');
+    const catHotspot = $('cat-hotspot');
+    const catHearts = $('cat-hearts');
+
+    sleighPass.classList.remove('hidden');
+    sleighPass.style.opacity = '1';
+    sleighPass.style.transform = 'translateX(-10px)';
+    parachuteEl.classList.add('hidden');
+    santaEl.classList.add('hidden');
+    catHotspot.classList.remove('hidden');
+    controlsEl.classList.remove('hidden');
+    captionEl.textContent = 'Đủ rồi! Giờ xuống mái nhà thôi';
+
+    // Compute exact roof coordinates based on rendered house SVG
+    const shellRect = $('game-shell').getBoundingClientRect();
+    const houseSvgEl = $('roof-house-wrap').querySelector('svg');
+    const houseRect = houseSvgEl.getBoundingClientRect();
+    const roofTopY = houseRect.top - shellRect.top + houseRect.height * 0.21;
+    const matCenterX = houseRect.left - shellRect.left + houseRect.width * (142 / 430);
+    const catX = houseRect.left - shellRect.left + houseRect.width * (238 / 430);
+    const chimneyX = houseRect.left - shellRect.left + houseRect.width * (308 / 430);
+
+    // Position sleeping cat right on the roof ridge
+    catHotspot.style.left = `${catX}px`;
+    catHotspot.style.top = `${roofTopY + 12}px`;
+
+    let phase = 'intro_pass'; // intro_pass -> parachute -> walk_to_cat -> pet_cat -> walk_to_chimney -> jump_in
+    let px = shellRect.width * 0.56;
+    let py = 110;
+    let santaX = matCenterX;
+    let petProgress = 0;
+    let lastPetTime = 0;
+    let dragX = null;
+
+    // Allow horizontal dragging on scene-roof
+    const roofScene = scenes.roof;
+    roofScene.onpointerdown = (e) => {
+      if (e.target.closest('button') || e.target.closest('#cat-hotspot')) return;
+      dragX = e.clientX;
+    };
+    roofScene.onpointermove = (e) => {
+      if (dragX === null) return;
+      const dx = e.clientX - dragX;
+      dragX = e.clientX;
+      if (phase === 'parachute') {
+        px = Math.max(55, Math.min(shellRect.width - 55, px + dx * 1.15));
+      } else if (phase === 'walk_to_cat' || phase === 'walk_to_chimney') {
+        santaX += dx * 0.9;
+      }
+    };
+    roofScene.onpointerup = () => (dragX = null);
+
+    // Petting interaction on cat
+    function handlePet() {
+      if (phase !== 'pet_cat') return;
+      const now = Date.now();
+      if (now - lastPetTime < 150) return;
+      lastPetTime = now;
+
+      petProgress++;
+      Audio.pet();
+      catHotspot.classList.add('petting');
+      setTimeout(() => catHotspot.classList.remove('petting'), 140);
+
+      const h = document.createElement('span');
+      h.className = 'float-heart';
+      h.textContent = petProgress % 2 === 0 ? '❤️' : '🩷';
+      h.style.left = `${30 + Math.random() * 40}%`;
+      h.style.top = '18%';
+      catHearts.appendChild(h);
+      setTimeout(() => h.remove(), 1000);
+
+      if (petProgress === 3) {
+        captionEl.textContent = 'Sắp dậy rồi';
+      } else if (petProgress >= 6) {
+        phase = 'cat_waking';
+        Audio.meow();
+        $('cat-sprite').innerHTML = Art.catSvg(true);
+        captionEl.textContent = 'Mèo dậy rồi, đòi đi theo luôn nè!';
+        setTimeout(() => {
+          if (currentScene !== 'roof') return;
+          catHotspot.classList.add('hidden');
+          santaEl.innerHTML = Art.santaWalkSvg(true);
+          controlsEl.classList.remove('hidden');
+          captionEl.textContent = 'Đi tới ống khói nào';
+          phase = 'walk_to_chimney';
+        }, 1050);
+      }
+    }
+
+    catHotspot.onclick = handlePet;
+    catHotspot.onpointermove = (e) => {
+      if (e.buttons > 0 || e.pointerType === 'touch') handlePet();
+    };
+
+    // Start parachute drop after brief sleigh flyover
+    setTimeout(() => {
+      if (currentScene !== 'roof') return;
+      sleighPass.style.transform = 'translateX(260px)';
+      sleighPass.style.opacity = '0';
+      setTimeout(() => {
+        if (currentScene !== 'roof') return;
+        sleighPass.classList.add('hidden');
+        parachuteEl.classList.remove('hidden');
+        captionEl.textContent = 'Lái dù trái phải, đáp trúng tấm thảm nha';
+        phase = 'parachute';
+      }, 500);
+    }, 900);
+
+    let sway = 0;
+    function tickRoof() {
+      if (currentScene !== 'roof') return;
+      sway += 0.05;
+
+      if (phase === 'parachute') {
+        if (roofKeys.left) px -= 3.4;
+        if (roofKeys.right) px += 3.4;
+        px = Math.max(55, Math.min(shellRect.width - 55, px));
+        py += 1.65;
+
+        parachuteEl.style.left = `${px}px`;
+        parachuteEl.style.top = `${py}px`;
+        parachuteEl.style.transform = `translate(-50%, -50%) rotate(${Math.sin(sway) * 6}deg)`;
+
+        if (py >= roofTopY - 26) {
+          if (Math.abs(px - matCenterX) <= 68) {
+            // Landed on mat!
+            Audio.land();
+            parachuteEl.classList.add('hidden');
+            santaEl.classList.remove('hidden');
+            santaX = matCenterX;
+            santaEl.style.left = `${santaX}px`;
+            santaEl.style.top = `${roofTopY - 4}px`;
+            captionEl.textContent = 'Đáp chuẩn quá! Đi tới ống khói nào';
+            phase = 'walk_to_cat';
+          } else {
+            // Gently retry drop
+            Audio.bump();
+            captionEl.textContent = 'Hơi lệch tấm thảm rồi, thử đáp lại nha!';
+            py = 95;
+            px = shellRect.width * 0.52;
+          }
+        }
+      } else if (phase === 'walk_to_cat') {
+        if (roofKeys.left) santaX -= 2.8;
+        if (roofKeys.right) santaX += 2.8;
+        santaX = Math.max(matCenterX - 24, Math.min(catX - 42, santaX));
+        santaEl.style.left = `${santaX}px`;
+        santaEl.style.top = `${roofTopY - 4}px`;
+
+        if (santaX >= catX - 46) {
+          phase = 'pet_cat';
+          controlsEl.classList.add('hidden');
+          captionEl.textContent = 'Mèo ngủ chắn đường rồi, vuốt nó dậy đi em';
+        }
+      } else if (phase === 'walk_to_chimney') {
+        if (roofKeys.left) santaX -= 3;
+        if (roofKeys.right) santaX += 3;
+        santaX = Math.max(matCenterX - 20, Math.min(chimneyX, santaX));
+        santaEl.style.left = `${santaX}px`;
+        santaEl.style.top = `${roofTopY - 4}px`;
+
+        if (santaX >= chimneyX - 18) {
+          phase = 'jump_in';
+          controlsEl.classList.add('hidden');
+          Audio.land();
+          // Hop up and drop into chimney
+          santaEl.style.transition = 'all 0.45s cubic-bezier(0.22, 1.2, 0.36, 1)';
+          santaEl.style.left = `${chimneyX}px`;
+          santaEl.style.top = `${roofTopY - 58}px`;
+          setTimeout(() => {
+            santaEl.style.transition = 'all 0.42s ease-in';
+            santaEl.style.top = `${roofTopY + 12}px`;
+            santaEl.style.opacity = '0';
+            setTimeout(() => {
+              santaEl.style.transition = '';
+              santaEl.style.opacity = '1';
+              showScene('chimney', true);
+            }, 380);
+          }, 420);
+        }
+      }
+
+      roofAnimId = requestAnimationFrame(tickRoof);
+    }
+
+    roofAnimId = requestAnimationFrame(tickRoof);
+  }
+
+  // ==================== STAGE 4: CHIMNEY SCRATCH-OFF GALLERY ====================
+  function startChimneyStage() {
+    const scrollEl = $('chimney-scroll');
+    const galleryEl = $('chimney-gallery');
+    const ropeSanta = $('rope-santa');
+    const btnDescend = $('btn-descend');
+
+    $('chimney-top-santa').innerHTML = Art.santaWalkSvg(true);
+    ropeSanta.innerHTML = Art.santaWalkSvg(true);
+    ropeSanta.className = 'rope-santa side-right';
+    galleryEl.innerHTML = '';
+    scrollEl.scrollTop = 0;
+
+    let wipedCount = 0;
+    const total = cfg.photos.length;
+    const wipedFlags = new Array(total).fill(false);
+    updateHud(`Đã lau 0/${total}`);
+
+    btnDescend.className = 'btn-secondary';
+    btnDescend.textContent = 'Tụt xuống tiếp';
+
+    const tapes = ['tape-yellow', 'tape-pink', 'tape-mint', 'tape-blue'];
+    const cardEls = [];
+
+    cfg.photos.forEach((photo, idx) => {
+      const slot = document.createElement('div');
+      slot.className = 'polaroid-slot';
+
+      const card = document.createElement('div');
+      card.className = `polaroid-card ${idx % 2 === 0 ? 'tilt-left' : 'tilt-right'}`;
+      card.dataset.idx = idx;
+
+      const tape = document.createElement('div');
+      tape.className = `washi-tape ${tapes[idx % tapes.length]}`;
+
+      const frame = document.createElement('div');
+      frame.className = 'polaroid-frame';
+
+      const img = document.createElement('img');
+      img.className = 'polaroid-img';
+      img.src = photo.image;
+      img.alt = `Ảnh kỷ niệm ${idx + 1}`;
+
+      const sootCanvas = document.createElement('canvas');
+      sootCanvas.className = 'soot-canvas';
+
+      const caption = document.createElement('div');
+      caption.className = 'polaroid-caption';
+      caption.textContent = 'chùi chùi đi em...';
+
+      frame.appendChild(img);
+      frame.appendChild(sootCanvas);
+      card.appendChild(tape);
+      card.appendChild(frame);
+      card.appendChild(caption);
+      slot.appendChild(card);
+
+      // Decorative clothesline with 2 mini polaroids between main cards
+      if (idx < total - 1) {
+        const line = document.createElement('div');
+        line.className = 'clothesline';
+        const m1 = cfg.photos[(idx + 1) % total].image;
+        const m2 = cfg.photos[(idx + 2) % total].image;
+        line.innerHTML = `
+          <div class="mini-polaroid"><img src="${m1}" alt="" /></div>
+          <div class="mini-polaroid"><img src="${m2}" alt="" /></div>
+        `;
+        slot.appendChild(line);
+      }
+
+      galleryEl.appendChild(slot);
+      cardEls.push(card);
+
+      // Initialize soot scratch canvas
+      setupSootCanvas(sootCanvas, idx, () => {
+        if (wipedFlags[idx]) return;
+        wipedFlags[idx] = true;
+        wipedCount++;
+        sootCanvas.classList.add('cleared');
+        caption.textContent = photo.caption;
+        caption.classList.add('revealed');
+        Audio.sparkle();
+        updateHud(`Đã lau ${wipedCount}/${total}`);
+
+        if (wipedCount >= total) {
+          btnDescend.className = 'btn-primary';
+          btnDescend.textContent = 'Xuống phòng khách thôi! 🎄';
+        }
+      });
+    });
+
+    // Update rope Santa side as user scrolls
+    let activeCardIdx = 0;
+    scrollEl.onscroll = () => {
+      const mid = scrollEl.scrollTop + scrollEl.clientHeight * 0.42;
+      cardEls.forEach((c, i) => {
+        if (c.offsetTop <= mid) activeCardIdx = i;
+      });
+      // Keep Santa on opposite side of the tilted polaroid
+      if (activeCardIdx % 2 === 0) {
+        ropeSanta.className = 'rope-santa side-right';
+      } else {
+        ropeSanta.className = 'rope-santa side-left';
+      }
+    };
+
+    // Descend button scrolls to next polaroid or enters Living Room
+    btnDescend.onclick = () => {
+      Audio.click();
+      if (wipedCount >= total) {
+        showScene('room', true);
+        return;
+      }
+      const nextIdx = Math.min(total - 1, activeCardIdx + 1);
+      const isAtBottom =
+        scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 40;
+      if (isAtBottom) {
+        // Check if any photo is still unwiped; if user clicks again at bottom, let them proceed or jump to unwiped
+        const firstUnwiped = wipedFlags.findIndex((w) => !w);
+        if (firstUnwiped !== -1 && btnDescend.dataset.warned !== '1') {
+          btnDescend.dataset.warned = '1';
+          cardEls[firstUnwiped].scrollIntoView({ behavior: 'smooth', block: 'center' });
+          btnDescend.textContent = `Còn ${total - wipedCount} tấm chưa lau (bấm nữa để đi tiếp)`;
+        } else {
+          showScene('room', true);
+        }
+      } else {
+        cardEls[nextIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        activeCardIdx = nextIdx;
+      }
+    };
+  }
+
+  function setupSootCanvas(canvas, idx, onCleared) {
+    const W = 240;
+    const H = 250;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    // Base dark soot layer
+    ctx.fillStyle = '#5a4c49';
+    ctx.fillRect(0, 0, W, H);
+
+    // Organic smoky soot smudges
+    for (let i = 0; i < 38; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(46, 37, 35, 0.42)' : 'rgba(108, 94, 89, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(
+        Math.random() * W,
+        Math.random() * H,
+        16 + Math.random() * 28,
+        10 + Math.random() * 22,
+        Math.random() * Math.PI,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+
+    // Cute finger-drawn doodle in the soot (alternating smiley / heart)
+    ctx.strokeStyle = 'rgba(218, 206, 198, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    if (idx % 2 === 0) {
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(218, 206, 198, 0.6)';
+      ctx.beginPath();
+      ctx.arc(W / 2 - 11, H / 2 - 7, 3.5, 0, Math.PI * 2);
+      ctx.arc(W / 2 + 11, H / 2 - 7, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2 + 3, 14, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      const cx = W / 2;
+      const cy = H / 2 - 6;
+      ctx.moveTo(cx, cy + 28);
+      ctx.bezierCurveTo(cx - 42, cy + 2, cx - 34, cy - 30, cx, cy - 10);
+      ctx.bezierCurveTo(cx + 34, cy - 30, cx + 42, cy + 2, cx, cy + 28);
+      ctx.stroke();
+    }
+
+    let drawing = false;
+    let strokeCount = 0;
+    let cleared = false;
+
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - r.left) / r.width) * W,
+        y: ((e.clientY - r.top) / r.height) * H
+      };
+    }
+
+    function scratchAt(x, y) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(x, y, 26, 0, Math.PI * 2);
+      ctx.fill();
+      strokeCount++;
+      if (strokeCount % 6 === 0) checkProgress();
+    }
+
+    function checkProgress() {
+      if (cleared) return;
+      const data = ctx.getImageData(0, 0, W, H).data;
+      let transparent = 0;
+      const step = 16; // sample every 4th pixel for speed
+      let totalSamples = 0;
+      for (let i = 3; i < data.length; i += step) {
+        totalSamples++;
+        if (data[i] < 40) transparent++;
+      }
+      if (transparent / totalSamples >= 0.45) {
+        cleared = true;
+        onCleared();
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (cleared) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      const p = getPos(e);
+      scratchAt(p.x, p.y);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drawing || cleared) return;
+      e.preventDefault();
+      const p = getPos(e);
+      scratchAt(p.x, p.y);
+    });
+    canvas.addEventListener('pointerup', () => {
+      drawing = false;
+      checkProgress();
+    });
+    canvas.addEventListener('pointercancel', () => {
+      drawing = false;
+    });
+  }
+
+  // ==================== STAGE 5: LIVING ROOM TREE & GIFT ====================
+  function startRoomStage() {
+    $('room-bg-svg').innerHTML = Art.roomBgSvg();
+    $('room-santa').innerHTML = Art.santaWalkSvg(true);
+    $('room-tree-wrap').innerHTML = Art.treeSvg();
+    const giftWrap = $('gift-box-wrap');
+    giftWrap.innerHTML = Art.giftBoxSvg();
+    giftWrap.classList.add('hidden');
+    $('room-hearts').innerHTML = '';
+
+    const captionEl = $('room-caption');
+    captionEl.textContent = 'Cây thông chưa sáng, chạm vào mấy quả châu đi em';
+
+    const ornamentEls = $('room-tree-wrap').querySelectorAll('.ornament-hit');
+    const starEl = $('tree-star');
+    let litCount = 0;
+    const totalOrnaments = ornamentEls.length;
+    let giftTaps = 0;
+
+    ornamentEls.forEach((el) => {
+      el.addEventListener('click', () => {
+        if (el.classList.contains('lit')) return;
+        el.classList.add('lit');
+        const circle = el.querySelector('circle');
+        circle.setAttribute('fill', el.dataset.color);
+        Audio.ornament(litCount);
+        litCount++;
+
+        const remaining = totalOrnaments - litCount;
+        if (remaining > 0) {
+          captionEl.textContent = `Còn ${remaining} quả nữa thôi`;
+        } else {
+          // All ornaments lit!
+          starEl.setAttribute('fill', '#fce494');
+          starEl.classList.add('lit');
+          Audio.sparkle();
+          captionEl.textContent = 'Sáng rồi! Có quà rơi xuống kìa, chạm vào mở đi em';
+          setTimeout(() => {
+            if (currentScene === 'room') {
+              giftWrap.classList.remove('hidden');
+            }
+          }, 350);
+        }
+      });
+    });
+
+    giftWrap.onclick = () => {
+      giftTaps++;
+      Audio.giftShake();
+      giftWrap.classList.remove('shake');
+      void giftWrap.offsetWidth;
+      giftWrap.classList.add('shake');
+      spawnRoomHearts(6);
+
+      if (giftTaps === 2 || giftTaps === 3) {
+        captionEl.textContent = 'Sắp bung rồi!';
+      } else if (giftTaps >= 4) {
+        Audio.celebrate();
+        spawnRoomHearts(18);
+        setTimeout(() => {
+          showScene('letter');
+        }, 500);
+      }
+    };
+  }
+
+  function spawnRoomHearts(count) {
+    const wrap = $('room-hearts');
+    const icons = ['❤️', '🩷', '💛', '🤍', '✨'];
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('span');
+      el.className = 'float-heart';
+      el.textContent = icons[Math.floor(Math.random() * icons.length)];
+      el.style.left = `${22 + Math.random() * 56}%`;
+      el.style.top = `${52 + Math.random() * 26}%`;
+      el.style.fontSize = `${14 + Math.random() * 14}px`;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 1100);
+    }
+  }
+
+  // ==================== STAGE 6: LOVE LETTER ====================
+  function startLetterStage() {
+    $('letter-buddies').innerHTML = Art.letterBuddiesSvg();
+    $('letter-title').textContent = cfg.letterTitle;
+    $('letter-body').textContent = cfg.letterBody;
+    $('letter-signature').textContent = cfg.letterSignature;
+
+    const heartsWrap = $('letter-hearts');
+    heartsWrap.innerHTML = '';
+
+    const icons = ['❤️', '🩷', '💛', '🤍'];
+    const spawnOne = () => {
+      const el = document.createElement('span');
+      el.className = 'float-heart';
+      el.textContent = icons[Math.floor(Math.random() * icons.length)];
+      el.style.left = `${8 + Math.random() * 84}%`;
+      el.style.top = `${25 + Math.random() * 65}%`;
+      el.style.fontSize = `${13 + Math.random() * 12}px`;
+      heartsWrap.appendChild(el);
+      setTimeout(() => el.remove(), 1100);
+    };
+    for (let i = 0; i < 8; i++) setTimeout(spawnOne, i * 110);
+    letterHeartInterval = setInterval(spawnOne, 420);
+  }
+
+  $('btn-replay').addEventListener('click', () => {
+    Audio.click();
+    showScene('intro', true);
+  });
+
+  // ==================== SOUND TOGGLE ====================
+  $('btn-sound').addEventListener('click', () => {
+    const muted = Audio.toggleMute();
+    $('btn-sound').textContent = muted ? '🔇' : '🔊';
+    if (!muted) Audio.click();
+  });
+
+  // ==================== CUSTOMIZE MODAL ====================
+  const modal = $('custom-modal');
+  let draftCfg = null;
+
+  function openCustomizeModal() {
+    Audio.click();
+    draftCfg = JSON.parse(JSON.stringify(cfg));
+    renderPhotoEditorList();
+    $('edit-letter-title').value = draftCfg.letterTitle;
+    $('edit-letter-body').value = draftCfg.letterBody;
+    $('edit-letter-sign').value = draftCfg.letterSignature;
+    $('edit-intro-title').value = draftCfg.introTitle;
+    $('edit-intro-sub').value = draftCfg.introSubtitle;
+    modal.classList.remove('hidden');
+  }
+
+  function renderPhotoEditorList() {
+    const list = $('photo-editor-list');
+    list.innerHTML = '';
+    draftCfg.photos.forEach((p, idx) => {
+      const item = document.createElement('div');
+      item.className = 'photo-editor-item';
+      item.innerHTML = `
+        <img class="photo-thumb" src="${p.image}" alt="Ảnh ${idx + 1}" />
+        <div class="photo-editor-fields">
+          <div class="photo-editor-top">
+            <span>Tấm ảnh #${idx + 1}</span>
+            <label class="upload-mini-btn">
+              📷 Chọn ảnh
+              <input type="file" accept="image/*" hidden data-idx="${idx}" />
+            </label>
+          </div>
+          <input type="text" class="text-input" value="${escapeAttr(p.caption)}" data-cap-idx="${idx}" placeholder="Chú thích cho ảnh..." />
+        </div>
+      `;
+      list.appendChild(item);
+
+      const fileInput = item.querySelector('input[type="file"]');
+      const thumb = item.querySelector('.photo-thumb');
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        compressImageFile(file, 540, 0.82).then((dataUrl) => {
+          draftCfg.photos[idx].image = dataUrl;
+          thumb.src = dataUrl;
+        });
+      });
+
+      const capInput = item.querySelector(`input[data-cap-idx="${idx}"]`);
+      capInput.addEventListener('input', (e) => {
+        draftCfg.photos[idx].caption = e.target.value;
+      });
+    });
+  }
+
+  // Modal tabs
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      $(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  $('btn-customize').addEventListener('click', openCustomizeModal);
+  $('btn-edit-end').addEventListener('click', openCustomizeModal);
+  $('btn-close-modal').addEventListener('click', () => modal.classList.add('hidden'));
+
+  $('btn-save-custom').addEventListener('click', () => {
+    draftCfg.letterTitle = $('edit-letter-title').value.trim() || 'Gửi em, mùa Noel này';
+    draftCfg.letterBody = $('edit-letter-body').value;
+    draftCfg.letterSignature = $('edit-letter-sign').value;
+    draftCfg.introTitle = $('edit-intro-title').value.trim() || 'Ối, ảnh của em\nbay mất rồi!';
+    draftCfg.introSubtitle = $('edit-intro-sub').value.trim();
+
+    if (Config.save(draftCfg)) {
+      cfg = draftCfg;
+      modal.classList.add('hidden');
+      Audio.sparkle();
+      if (currentScene === 'intro') renderIntro();
+      if (currentScene === 'letter') startLetterStage();
+    }
+  });
+
+  $('btn-export-json').addEventListener('click', () => {
+    draftCfg.letterTitle = $('edit-letter-title').value;
+    draftCfg.letterBody = $('edit-letter-body').value;
+    draftCfg.letterSignature = $('edit-letter-sign').value;
+    draftCfg.introTitle = $('edit-intro-title').value;
+    draftCfg.introSubtitle = $('edit-intro-sub').value;
+    const blob = new Blob([JSON.stringify(draftCfg, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'qua-giang-sinh-config.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $('input-import-json').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (parsed && Array.isArray(parsed.photos) && parsed.photos.length === 8) {
+          draftCfg = parsed;
+          renderPhotoEditorList();
+          $('edit-letter-title').value = draftCfg.letterTitle || '';
+          $('edit-letter-body').value = draftCfg.letterBody || '';
+          $('edit-letter-sign').value = draftCfg.letterSignature || '';
+          $('edit-intro-title').value = draftCfg.introTitle || '';
+          $('edit-intro-sub').value = draftCfg.introSubtitle || '';
+          Audio.sparkle();
+        } else {
+          alert('File JSON chưa đúng định dạng 8 tấm ảnh!');
+        }
+      } catch {
+        alert('Không đọc được file JSON này.');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  $('btn-reset-default').addEventListener('click', () => {
+    if (!confirm('Khôi phục toàn bộ ảnh mẫu và lời chúc ban đầu?')) return;
+    cfg = Config.reset();
+    draftCfg = JSON.parse(JSON.stringify(cfg));
+    renderPhotoEditorList();
+    $('edit-letter-title').value = draftCfg.letterTitle;
+    $('edit-letter-body').value = draftCfg.letterBody;
+    $('edit-letter-sign').value = draftCfg.letterSignature;
+    $('edit-intro-title').value = draftCfg.introTitle;
+    $('edit-intro-sub').value = draftCfg.introSubtitle;
+    if (currentScene === 'intro') renderIntro();
+    if (currentScene === 'letter') startLetterStage();
+  });
+
+  // ==================== UTILS ====================
+  function compressImageFile(file, maxSize, quality) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+          const cw = Math.round(img.width * scale);
+          const ch = Math.round(img.height * scale);
+          const c = document.createElement('canvas');
+          c.width = cw;
+          c.height = ch;
+          c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+          resolve(c.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawHeart(ctx, x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + s);
+    ctx.bezierCurveTo(x - s * 1.4, y - s * 0.2, x - s * 0.9, y - s * 1.4, x, y - s * 0.4);
+    ctx.bezierCurveTo(x + s * 0.9, y - s * 1.4, x + s * 1.4, y - s * 0.2, x, y + s);
+    ctx.fill();
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/"/g, '&quot;');
+  }
+
+  // ==================== BOOT ====================
+  initSnow();
+  window.addEventListener('resize', initSnow);
+  loopSnow();
+  showScene('intro');
+})();

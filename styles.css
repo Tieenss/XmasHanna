@@ -131,6 +131,14 @@ html, body {
   display: none !important;
 }
 
+/* Mobile-only clean gift mode: hide create/edit buttons on phones; desktop/laptop only */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  #btn-customize,
+  #btn-edit-end {
+    display: none !important;
+  }
+}
+
 /* Snow Canvas */
 .snow-canvas {
   position: absolute;
